@@ -5,8 +5,8 @@ r"""验证小工具包（dev/minitool/dist）：按小红书容器的 CSP 起静
   3. 转过来的画面里：真实触摸点标题菜单 → 开始游戏；轻点天堂门进入漫游；左侧拖动是摇杆（向前走）；右侧拖动转视角（方向对）
   4. 手机横屏（844×390）和电脑横向窗口不转；电脑上窄而高的窗口（小红书模拟器）照转
   5. 完整流程 RLP.autoplay() 在竖屏转过来的画面里跑完（第一到第十灾；每章成就表里的成就都要拿到）
-  6. 第三灾的解锁顺序：没通关第一、二灾点不开；两章都通关后才开放，触摸点进去能玩
-  7. 第四、五灾的解锁顺序；通关第四灾的结尾卡出现“进入第五灾”，触摸点它进入第五灾；第五灾结尾卡后面没有可进入的章节
+  6. 小红书包全十灾从空档开始都开放；真实触摸点第十灾能进入
+  7. 通关第四灾的结尾卡出现“进入第五灾”，触摸点它进入第五灾；第五灾结尾卡后面没有可进入的章节
 
 用法：python dev/minitool/test_minitool.py [输出目录]
   环境变量 MINITOOL_DIST 指定要测的目录（默认 dev/minitool/dist，即旧版；声音版是 dev/minitool/dist-audio）
@@ -134,6 +134,10 @@ def csp_and_errors(page, log, label):
 
 
 with sync_playwright() as p:
+    package_js = open(os.path.join(DIST, 'game.js'), encoding='utf-8').read()
+    ad_hint_terms = ['MetaH5Ad', '观看广告', '广告加载中', '每灾3次', '每灾三次', '每章3次', 'hintCount', 'hintLimit', 'rewardedHints']
+    check('小红书包不含 233 广告提示或每灾提示次数限制', not any(term in package_js for term in ad_hint_terms),
+          {term: package_js.count(term) for term in ad_hint_terms if term in package_js})
     browser = p.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'])
 
     # ------------------------------------------------------------------ 1. 手机竖屏：转画面 + 标题菜单 + 开始游戏
@@ -157,8 +161,8 @@ with sync_playwright() as p:
 
     check('普通首页：没有启动错误，开始和三项菜单入口完整显示',
           page.evaluate("!RLP.bootError && !!document.querySelector('.menu.show .menu-play') && document.querySelectorAll('.menu-link').length === 3"))
-    check('章节菜单（空档）：只有第一灾开放，第二到第十灾“未解锁”（要按顺序通关，十章都已开放）',
-          page.evaluate("document.querySelectorAll('.plague').length === 10 && [...document.querySelectorAll('.plague.open .lbl')].map(e => e.textContent).join(',') === '第一灾' && [1, 2, 3, 4, 5, 6, 7, 8, 9].every(i => document.querySelectorAll('.plague')[i].classList.contains('gated') && document.querySelectorAll('.plague')[i].textContent.indexOf('未解锁') >= 0)"))
+    check('章节菜单（全新存档）：第一到第十灾全部开放，没有锁定卡片',
+          page.evaluate("document.querySelectorAll('.plague').length === 10 && [...document.querySelectorAll('.plague')].every(c => c.classList.contains('open') && !c.classList.contains('gated') && !c.textContent.includes('未解锁'))"))
     for n, title in [(2, '成就'), (3, '设置')]:
         r = vrect(page, f'.menu-link:nth-child({n})')
         tap_virtual(page, f, r['x'] + r['w'] / 2, r['y'] + r['h'] / 2)
@@ -190,157 +194,33 @@ with sync_playwright() as p:
     csp_and_errors(page, log, '竖屏标题')
     ctx.close()
 
-    # ------------------------------------------------------------------ 1b. 从标题菜单选第二灾：真实触摸点“II”
-    # 第二灾要先通关第一灾才解锁：先在空档下点一次“II”确认进不去，再用“已通关第一灾”的玩家档案点（档案跨启动保留在 localStorage）。
-    # 已通关第一灾的玩家启动时直接装载第二灾（main.js 的 bootChapterNumber 猜他会点 ▶），所以点“II”不需要重载页面。
+    # ------------------------------------------------------------------ 1b. 全新存档下全十灾开放，并能从菜单直接进入第十灾
     ctx, page, log = new_page(browser, 390, 844, dsf=2)
     page.goto(f'{BASE}/index.html')
     assert poll(page, "window.RLP && RLP.ready === true && document.querySelector('.menu.show')", 120)
-    time.sleep(1.5)
+    assert page.evaluate('RLP.bootError') is None, page.evaluate('RLP.bootError')
+    check('全新存档首页：第二到第十灾卡片全都开放',
+          page.evaluate("document.querySelectorAll('.plague').length === 10 && [...document.querySelectorAll('.plague')].every(c => c.classList.contains('open') && !c.classList.contains('locked') && !c.classList.contains('gated') && !c.textContent.includes('未解锁'))"))
     f = Fingers(ctx.new_cdp_session(page))
-    r = vrect(page, '.plague:nth-child(2)')
+    r = vrect(page, '.plague:nth-child(10)')
     tap_virtual(page, f, r['x'] + r['w'] / 2, r['y'] + r['h'] / 2)
-    time.sleep(0.5)
-    check('空档触摸锁着的“第二灾”：留在菜单，提示通关第一灾后解锁',
-          page.evaluate("RLP.ctx.ui.menu.visible === true && document.querySelector('.menu-status').textContent") == '第二灾 · 蛙灾 —— 通关第一灾后解锁')
-    check('空档触摸锁卡：额外弹出“未解锁”面板，写明要先通关第一灾',
-          page.evaluate("(() => { const p = document.querySelector('.menu-panel'), h = p && p.querySelector('h2'); return !!p && !!h && h.textContent === '未解锁' && p.textContent.indexOf('要先通关') >= 0; })()"))
-    r = vrect(page, '.menu-panel .btn-row .btn')
-    tap_virtual(page, f, r['x'] + r['w'] / 2, r['y'] + r['h'] / 2)
-    check('空档触摸点“知道了”关掉锁卡面板', poll(page, "!document.querySelector('.menu-panel')", 10))
-    ctx.close()
-
-    cleared = "if (!localStorage.getItem('rlp3d.profile')) localStorage.setItem('rlp3d.profile', JSON.stringify({ v: 1, ach: {}, cleared: { plague1: { t: 1760000000000 } } }));"
-    ctx, page, log = new_page(browser, 390, 844, dsf=2)
-    page.add_init_script("window.__loads = (+sessionStorage.getItem('__loads') || 0) + 1; sessionStorage.setItem('__loads', String(window.__loads));")
-    page.add_init_script(cleared)
-    page.goto(f'{BASE}/index.html')
-    assert poll(page, "window.RLP && RLP.ready === true && document.querySelector('.menu.show')", 120)
-    time.sleep(1.5)
-    check('已通关第一灾：第二灾开放，页面启动时直接装载第二灾（不用先装第一灾）',
-          page.evaluate("RLP.chapter.number === 2 && document.querySelectorAll('.plague')[1].classList.contains('open') && document.querySelectorAll('.plague')[0].classList.contains('done')"))
-    f = Fingers(ctx.new_cdp_session(page))
-    r = vrect(page, '.plague:nth-child(2)')
-    tap_virtual(page, f, r['x'] + r['w'] / 2, r['y'] + r['h'] / 2)
-
-    def chapter2_started():
+    def chapter10_started():
         try:
-            return page.evaluate("!!(window.RLP && RLP.ready === true && RLP.chapter && RLP.chapter.number === 2 && RLP.state.view)")
-        except Exception:      # 页面正在重载，执行上下文被销毁
+            return page.evaluate("!!(window.RLP && RLP.ready === true && RLP.chapter && RLP.chapter.number === 10 && RLP.state.view && RLP.ctx.ui.menu.visible === false)")
+        except Exception:
             return False
-    t_end = time.time() + 150
-    while time.time() < t_end and not chapter2_started():
+    t_end = time.time() + 180
+    while time.time() < t_end and not chapter10_started():
         time.sleep(0.5)
-    check('菜单里触摸“第二灾”：进入第二灾', chapter2_started())
-    time.sleep(2.0)
-    check('没有重载页面（只加载了一次），没有启动错误',
-          page.evaluate("[+sessionStorage.getItem('__loads'), !RLP.bootError]") == [1, True], page.evaluate("[sessionStorage.getItem('__loads'), String(RLP.bootError)]"))
-    check('第二灾的片头：停在总览，菜单已关闭', page.evaluate("RLP.state.view === 'overview' && RLP.ctx.ui.menu.visible === false"))
-    page.screenshot(path=os.path.join(OUT, 'p02b_chapter2.png'))
-    csp_and_errors(page, log, '菜单进第二灾')
+    check('全新存档真实触摸第十灾：直接进入第十灾，没有启动错误', chapter10_started() and page.evaluate('!RLP.bootError'))
+    check('小红书游戏界面不显示 233 看广告提示灯泡',
+          page.evaluate("!document.getElementById('stage').classList.contains('hint-on') && getComputedStyle(document.querySelector('.hint-btn')).display === 'none'"))
+    csp_and_errors(page, log, '全十灾菜单开放')
     ctx.close()
-
-    # 1c. 页面装载着第二灾时从菜单选第一灾：要记进 sessionStorage 重载一次（一个页面只能装一章），重载后直接开始第一灾
-    ctx, page, log = new_page(browser, 390, 844, dsf=2)
-    page.add_init_script("window.__loads = (+sessionStorage.getItem('__loads') || 0) + 1; sessionStorage.setItem('__loads', String(window.__loads));")
-    page.add_init_script(cleared)
-    page.goto(f'{BASE}/index.html')
-    assert poll(page, "window.RLP && RLP.ready === true && document.querySelector('.menu.show')", 120)
-    time.sleep(1.5)
-    f = Fingers(ctx.new_cdp_session(page))
-    r = vrect(page, '.plague:nth-child(1)')
-    tap_virtual(page, f, r['x'] + r['w'] / 2, r['y'] + r['h'] / 2)
-
-    def chapter1_started():
-        try:
-            # 第一灾的片头（旁白 + 小船）很长，片头期间 state.view 还是空：只要装载的是第一灾、菜单已关闭就算开始了
-            return page.evaluate("!!(window.RLP && RLP.ready === true && RLP.chapter && RLP.chapter.number === 1 && RLP.ctx.ui.menu.visible === false)")
-        except Exception:      # 页面正在重载，执行上下文被销毁
-            return False
-    t_end = time.time() + 150
-    while time.time() < t_end and not chapter1_started():
-        time.sleep(0.5)
-    check('页面装载第二灾时点“第一灾”：页面重载后进入第一灾（只重载一次，没有启动错误）',
-          chapter1_started() and page.evaluate("[+sessionStorage.getItem('__loads'), !RLP.bootError]") == [2, True], page.evaluate("[sessionStorage.getItem('__loads'), String(RLP.bootError)]"))
-    csp_and_errors(page, log, '菜单换章')
-    ctx.close()
-
-    # ------------------------------------------------------------------ 1d. 第三灾的解锁顺序：必须先通关第一、二灾（竖屏真实触摸）
-    def seeded(cleared):
-        return "if (!localStorage.getItem('rlp3d.profile')) localStorage.setItem('rlp3d.profile', JSON.stringify({ v: 1, ach: {}, cleared: %s }));" % json.dumps({c: {'t': 1760000000000} for c in cleared})
-
-    for label, done, opens in [('只通关第一灾', ['plague1'], False), ('第一、二灾都通关', ['plague1', 'plague2'], True)]:
-        ctx, page, log = new_page(browser, 390, 844, dsf=2)
-        page.add_init_script(seeded(done))
-        page.goto(f'{BASE}/index.html')
-        assert poll(page, "window.RLP && RLP.ready === true && document.querySelector('.menu.show')", 120)
-        time.sleep(1.5)
-        assert page.evaluate('RLP.bootError') is None, page.evaluate('RLP.bootError')
-        f = Fingers(ctx.new_cdp_session(page))
-        cls = page.evaluate("[...document.querySelectorAll('.plague')].slice(0, 3).map(c => c.className)")
-        r = vrect(page, '.plague:nth-child(3)')
-        tap_virtual(page, f, r['x'] + r['w'] / 2, r['y'] + r['h'] / 2)
-        if not opens:
-            time.sleep(0.5)
-            check(f'{label}：第三灾锁着，真实触摸点它留在菜单并提示“通关第二灾后解锁”',
-                  'gated' in cls[2] and page.evaluate("RLP.ctx.ui.menu.visible === true && document.querySelector('.menu-status').textContent") == '第三灾 · 蚊灾和虱灾 —— 通关第二灾后解锁', cls)
-            check(f'{label}：第三灾锁卡额外弹出“未解锁”面板，写明要先通关',
-                  page.evaluate("(() => { const p = document.querySelector('.menu-panel'), h = p && p.querySelector('h2'); return !!p && !!h && h.textContent === '未解锁' && p.textContent.indexOf('要先通关') >= 0; })()"))
-            r = vrect(page, '.menu-panel .btn-row .btn')
-            tap_virtual(page, f, r['x'] + r['w'] / 2, r['y'] + r['h'] / 2)
-            check(f'{label}：真实触摸“知道了”关掉锁卡面板', poll(page, "!document.querySelector('.menu-panel')", 10))
-        else:
-            check(f'{label}：第三灾开放，页面启动时直接装载第三灾（▶ 指向它）', 'open' in cls[2] and 'gated' not in cls[2] and page.evaluate('RLP.chapter.number') == 3, cls)
-
-            def chapter3_started():
-                try:
-                    return page.evaluate("!!(window.RLP && RLP.ready === true && RLP.chapter && RLP.chapter.number === 3 && RLP.state.view && RLP.ctx.ui.menu.visible === false)")
-                except Exception:
-                    return False
-            t_end = time.time() + 150
-            while time.time() < t_end and not chapter3_started():
-                time.sleep(0.5)
-            check(f'{label}：真实触摸“第三灾”：进入第三灾，没有启动错误', chapter3_started() and page.evaluate('!RLP.bootError'))
-        csp_and_errors(page, log, f'第三灾解锁（{label}）')
-        ctx.close()
-
-    # ------------------------------------------------------------------ 1e. 第四、五灾的解锁顺序：第四灾要先通关第一到第三灾，第五灾要先通关第一到第四灾（2026-10-29 起第五灾随小红书包发布）
-    for label, done, open4, open5 in [('只通关第一到第二灾', ['plague1', 'plague2'], False, False),
-                                      ('通关第一到第三灾', ['plague1', 'plague2', 'plague3'], True, False),
-                                      ('只通关第一、二、四灾（不合常理的残档）', ['plague1', 'plague2', 'plague4'], False, False),
-                                      ('通关第一到第四灾', ['plague1', 'plague2', 'plague3', 'plague4'], True, True)]:
-        ctx, page, log = new_page(browser, 390, 844, dsf=2)
-        page.add_init_script(seeded(done))
-        page.goto(f'{BASE}/index.html?norender=1')
-        assert poll(page, "window.RLP && RLP.ready === true && document.querySelector('.menu.show')", 120)
-        time.sleep(1.0)
-        assert page.evaluate('RLP.bootError') is None, page.evaluate('RLP.bootError')
-        cls = page.evaluate("[...document.querySelectorAll('.plague')].slice(3, 5).map(c => c.className)")
-        want = [('open' in cls[0].split() and 'gated' not in cls[0]) == open4, ('open' in cls[1].split() and 'gated' not in cls[1]) == open5]
-        check(f'{label}：第四灾{"开放" if open4 else "锁着"}、第五灾{"开放" if open5 else "锁着"}', all(want), cls)
-        csp_and_errors(page, log, f'第四、五灾解锁（{label}）')
-        ctx.close()
-
-    # ------------------------------------------------------------------ 1e2. 第六到十灾的解锁顺序（2026-11-09 起随小红书包开放）：每一章要先通关前面全部
-    P = ['plague1', 'plague2', 'plague3', 'plague4', 'plague5', 'plague6', 'plague7', 'plague8', 'plague9']
-    for label, done, opens in [('通关第一到第四灾', P[:4], [False] * 5), ('通关第一到第五灾', P[:5], [True, False, False, False, False]),
-                               ('只通关第一到第五、第七灾（残档）', P[:5] + ['plague7'], [True, False, False, False, False]),
-                               ('通关第一到第七灾', P[:7], [True, True, True, False, False]), ('通关第一到第九灾', P[:9], [True, True, True, True, True])]:
-        ctx, page, log = new_page(browser, 390, 844, dsf=2)
-        page.add_init_script(seeded(done))
-        page.goto(f'{BASE}/index.html?norender=1')
-        assert poll(page, "window.RLP && RLP.ready === true && document.querySelector('.menu.show')", 120)
-        time.sleep(1.0)
-        assert page.evaluate('RLP.bootError') is None, page.evaluate('RLP.bootError')
-        cls = page.evaluate("[...document.querySelectorAll('.plague')].slice(5, 10).map(c => c.className)")
-        got = [('open' in c.split() and 'gated' not in c.split()) for c in cls]
-        check(f'{label}：第六到十灾开放情况 {opens}', got == opens, cls)
-        csp_and_errors(page, log, f'第六到十灾解锁（{label}）')
-        ctx.close()
 
     # ------------------------------------------------------------------ 1f. 通关第四灾的结尾卡出现“进入第五灾 · 疫灾”，真实触摸点它进入第五灾；第五灾通关后后面没有可进入的章节
     ctx, page, log = new_page(browser, 390, 844, dsf=1)
-    page.add_init_script(seeded(['plague1', 'plague2', 'plague3']))
+    page.add_init_script("if (!localStorage.getItem('rlp3d.profile')) localStorage.setItem('rlp3d.profile', JSON.stringify({ v: 1, ach: {}, cleared: { plague1: { t: 1760000000000 }, plague2: { t: 1760000000000 }, plague3: { t: 1760000000000 } } }));")
     page.goto(f'{BASE}/index.html')
     assert poll(page, "window.RLP && RLP.ready === true && document.querySelector('.menu.show')", 120)
     time.sleep(1.5)

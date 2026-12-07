@@ -358,16 +358,46 @@ def main():
             "for (const part of PARTS) await part.setup(ctx);",
             "for (const part of PARTS) { await part.setup(ctx); if (window.__RLP_STAGE) await window.__RLP_STAGE(); }",
         )])
-    # 解锁顺序在源码注册表里：前五灾严格按顺序（第二灾 requires 第一灾，第三灾 requires 第一、二灾，第四灾 requires 第一到第三灾，第五灾 requires 第一到第四灾；没通关前置章节菜单里就是“未解锁”），这里不用再补。
+    # 小红书包全十灾开放；只修改构建副本里的章节注册表，源码和 --ark 的顺序解锁保持不变。
     # 第五灾的 setup 是 world.setup + puzzles.setup 两大块（牛、菜地、连线、厨房一次建完）：中间让出一帧
     patch('src/chapters/plague5/index.js', [("await world.setup(ctx);\n    await puzzles.setup(ctx);",
                                              "await world.setup(ctx);\n    if (window.__RLP_STAGE) await window.__RLP_STAGE();\n    await puzzles.setup(ctx);")])
-    # 两个平台均提供完整十灾，保持源码中的顺序解锁条件。
+    # 源码注册表仍须保留完整的顺序解锁链，供网页版与口袋方舟使用；逐章核对防止源数据意外变化。
     _reg = rd(os.path.join(WORK, 'src/chapters/index.js'))
-    assert "requires: ['plague1', 'plague2', 'plague3'], load: () => import('./plague4/index.js') }" in _reg, '源码注册表里第四灾的解锁条件变了（要先通关第一到第三灾）：更新 build.py'
-    assert "requires: ['plague1', 'plague2', 'plague3', 'plague4'], load: () => import('./plague5/index.js') }" in _reg, '源码注册表里第五灾的解锁条件变了（要先通关第一到第四灾）：更新 build.py'
+    expected_requires = {
+        2: "'plague1'",
+        3: "['plague1', 'plague2']",
+        4: "['plague1', 'plague2', 'plague3']",
+        5: "['plague1', 'plague2', 'plague3', 'plague4']",
+        6: "['plague1', 'plague2', 'plague3', 'plague4', 'plague5']",
+        7: "['plague1', 'plague2', 'plague3', 'plague4', 'plague5', 'plague6']",
+        8: "['plague1', 'plague2', 'plague3', 'plague4', 'plague5', 'plague6', 'plague7']",
+        9: "['plague1', 'plague2', 'plague3', 'plague4', 'plague5', 'plague6', 'plague7', 'plague8']",
+        10: "['plague1', 'plague2', 'plague3', 'plague4', 'plague5', 'plague6', 'plague7', 'plague8', 'plague9']",
+    }
+    _reg_lines = _reg.splitlines()
+    validated_requires = 0
+    for number, requires in expected_requires.items():
+        rows = [line for line in _reg_lines if re.match(rf"^\s*\{{ number: {number}, id: 'plague{number}'", line)]
+        assert len(rows) == 1 and f"requires: {requires}, load:" in rows[0], \
+            f'源码注册表里第{number}灾的解锁条件变了：更新 build.py'
+        validated_requires += rows[0].count('requires:')
     assert not re.search(r"^\s*\{ number: .*wip: true", _reg, re.M), '源码注册表里还有 wip 章节：小红书包第一到第十灾都开放，确认后再改 build.py'
-    assert "requires: ['plague1', 'plague2'], load: () => import('./plague3/index.js') }" in rd(os.path.join(WORK, 'src/chapters/index.js')), '源码注册表里第三灾的解锁条件变了（要先通关第一、二灾）：更新 build.py'
+    assert validated_requires == 9, '源码注册表里第 2–10 灾的 requires 字段数量变了：更新 build.py'
+    if not a.ark:
+        # 小红书发行包不设关卡限制。精准地只移除第 2–10 灾对象里的 requires 字段，保留 load、成就和其它字段。
+        for number in expected_requires:
+            i = next(i for i, line in enumerate(_reg_lines) if re.match(rf"^\s*\{{ number: {number}, id: 'plague{number}'", line))
+            _reg_lines[i], removed = re.subn(r", requires: (?:'plague\d+'|\[[^\]]+\])(?=, load:)", '', _reg_lines[i])
+            assert removed == 1, f'小红书构建副本第{number}灾 requires 补丁未唯一命中'
+        _reg = '\n'.join(_reg_lines) + '\n'
+        assert not re.search(r"^\s*\{ number: (?:[2-9]|10), id: 'plague(?:[2-9]|10)'.*\brequires:", _reg, re.M), \
+            '小红书构建副本里仍有顺序解锁条件'
+        wr(os.path.join(WORK, 'src/chapters/index.js'), _reg)
+    else:
+        # 233 继续保留源码的顺序解锁行为。
+        assert len(re.findall(r"^\s*\{ number: (?:[2-9]|10), id: 'plague(?:[2-9]|10)'.*\brequires:", _reg, re.M)) == 9, \
+            '口袋方舟包的顺序解锁字段不完整'
 
     # ---- 补丁 4（声音版）：音频输出线路。audio.js 是程序合成（振荡器 / 噪声 / 卷积混响），总线最后一级 comp 原来直连 ac.destination；
     #      换成交给 audio_out.js：iPhone 上走 audioSession + MediaStream → <audio srcObject>（绕开静音拨片），其它平台直连（和原来一样）。
@@ -383,6 +413,11 @@ def main():
     #      只在副本里把 state.js / audio.js / main.js 的存储读写交给 window.__RLP_STORE；网页版源码不动。
     #      口袋方舟包没有小红书 Storage API，不需要这个文件，也不打这些补丁。
     if audio and not a.ark:
+        # 小红书不显示 233 的看广告提示按钮；移除只供该按钮调用的事件监听与广告依赖。
+        patch('src/main.js', [(
+            "  initHints({ ui, state, ctx });   // 灯泡按钮的流程（按钮本身只在 233 乐园版显示）\n",
+            "  // 小红书包不装载 233 乐园的看广告提示流程。\n",
+        )])
         patch('src/core/state.js', [
             ("  try { return window.localStorage.getItem(key); } catch { return null; }",
              "  try { return (window.__RLP_STORE || window.localStorage).getItem(key); } catch { return null; }"),
