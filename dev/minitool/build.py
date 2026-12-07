@@ -54,6 +54,7 @@ INDEX_LEGACY = """<!DOCTYPE html>
 """
 
 # 声音版：compat.js 最先（补接口），rotate.js 建 #rot 相关逻辑，audio_cfg.js（只有调试版有）设调试开关，audio_out.js 定义输出线路，最后 game.js
+assert INDEX_LEGACY.count('<script src="./rotate.js"></script>\n') == 1, '旧版入口的 rotate.js 锚点必须唯一'
 INDEX_AUDIO = INDEX_LEGACY.replace(
     '<script src="./rotate.js"></script>\n',
     '<script src="./compat.js"></script>\n<script src="./rotate.js"></script>\n{cfg}<script src="./audio_out.js"></script>\n')
@@ -108,6 +109,8 @@ def main():
     ap.add_argument('--out', help='输出目录（默认见上）')
     ap.add_argument('--zip', help='zip 路径（默认见上）')
     a = ap.parse_args()
+    # 发布配置：关闭赞赏时整个模块及其副本钩子都不进包；口袋方舟从不带小红书新能力。
+    XHS_REWARD = not a.ark and os.environ.get('RLP_XHS_REWARD', '1') != '0'
     assert not (a.legacy and a.release), '--legacy 没有调试状态条，不需要 --release'
     assert not (a.ark and a.legacy), '--ark 走声音版（ES2017）路径，不能和 --legacy 一起用'
     audio = not a.legacy
@@ -162,12 +165,29 @@ def main():
     # 第六到十灾（2026-11-09 起进小红书包）：玩家可见文字里的“血”→x、“死”→S，和第一到第五灾同一套办法。
     # 整文件替换：这几个文件里的“血 / 死”核对过，全是显示文字或注释（血液、血月、死亡、钉死、长子之死…），没有标识符；口袋方舟包不带这几章。
     if not a.ark:
+        # 这组是有意整文件替换的显示文字，不能要求每个字只出现一次；固定每个文件的命中数，防止悄悄扩大补丁范围。
+        sensitive_counts = {
+            'src/art/props_p6.js': (1, 0),
+            'src/chapters/plague6/hints.js': (2, 0),
+            'src/chapters/plague6/items.js': (1, 0),
+            'src/chapters/plague6/puzzles.js': (1, 0),
+            'src/chapters/plague6/rules.js': (1, 0),
+            'src/chapters/plague6/text.js': (5, 1),
+            'src/chapters/plague8/rules.js': (0, 1),
+            'src/chapters/plague8/text.js': (0, 1),
+            'src/chapters/plague8/world.js': (0, 1),
+            'src/chapters/plague9/text.js': (3, 2),
+            'src/chapters/plague10/index.js': (0, 2),
+            'src/chapters/plague10/text.js': (0, 1),
+        }
         _files = [os.path.join(WORK, 'src/art/props_p6.js')]
         for _n in range(6, 11):
             _d = os.path.join(WORK, 'src/chapters', f'plague{_n}')
             _files += [os.path.join(_d, _f) for _f in sorted(os.listdir(_d)) if _f.endswith('.js')]
         for _p in _files:
             _s = rd(_p)
+            _rel = os.path.relpath(_p, WORK).replace(os.sep, '/')
+            assert (_s.count('血'), _s.count('死')) == sensitive_counts.get(_rel, (0, 0)), f'{_rel}: 敏感字整文件替换命中数变化，请核对范围'
             if '血' in _s or '死' in _s:
                 wr(_p, _s.replace('血', 'x').replace('死', 'S'))
 
@@ -232,6 +252,7 @@ def main():
     # 分段启动（细）：慢手机（按桌面的 4 倍慢算）上，buildIsland / buildBuildings / 章节 setup 每一块都是 1～3 秒不让出主线程的长任务，
     # 容器 / 系统看到页面长时间无响应会判定卡死并重载（白屏 ↔ 载入页反复交替）。这里在它们内部的子步骤之间让出一帧；只改打包副本。
     STAGE_DEF = "  const __stage = (t) => (window.__RLP_STAGE ? window.__RLP_STAGE(t) : Promise.resolve());\n"
+    assert STAGE_DEF.count('  const') == 1, '分段启动声明的缩进补丁必须唯一命中'
     patch('src/art/sky.js', [
         ("export function cpuCanvas(w, h) {\n", STAGE_DEF.replace('  const', 'const', 1) + "export function cpuCanvas(w, h) {\n"),
         ("export function buildSky(scene) {\n  const group = new THREE.Group();\n",
@@ -358,16 +379,46 @@ def main():
             "for (const part of PARTS) await part.setup(ctx);",
             "for (const part of PARTS) { await part.setup(ctx); if (window.__RLP_STAGE) await window.__RLP_STAGE(); }",
         )])
-    # 解锁顺序在源码注册表里：前五灾严格按顺序（第二灾 requires 第一灾，第三灾 requires 第一、二灾，第四灾 requires 第一到第三灾，第五灾 requires 第一到第四灾；没通关前置章节菜单里就是“未解锁”），这里不用再补。
+    # 小红书包全十灾开放；只修改构建副本里的章节注册表，源码和 --ark 的顺序解锁保持不变。
     # 第五灾的 setup 是 world.setup + puzzles.setup 两大块（牛、菜地、连线、厨房一次建完）：中间让出一帧
     patch('src/chapters/plague5/index.js', [("await world.setup(ctx);\n    await puzzles.setup(ctx);",
                                              "await world.setup(ctx);\n    if (window.__RLP_STAGE) await window.__RLP_STAGE();\n    await puzzles.setup(ctx);")])
-    # 两个平台均提供完整十灾，保持源码中的顺序解锁条件。
+    # 源码注册表仍须保留完整的顺序解锁链，供网页版与口袋方舟使用；逐章核对防止源数据意外变化。
     _reg = rd(os.path.join(WORK, 'src/chapters/index.js'))
-    assert "requires: ['plague1', 'plague2', 'plague3'], load: () => import('./plague4/index.js') }" in _reg, '源码注册表里第四灾的解锁条件变了（要先通关第一到第三灾）：更新 build.py'
-    assert "requires: ['plague1', 'plague2', 'plague3', 'plague4'], load: () => import('./plague5/index.js') }" in _reg, '源码注册表里第五灾的解锁条件变了（要先通关第一到第四灾）：更新 build.py'
+    expected_requires = {
+        2: "'plague1'",
+        3: "['plague1', 'plague2']",
+        4: "['plague1', 'plague2', 'plague3']",
+        5: "['plague1', 'plague2', 'plague3', 'plague4']",
+        6: "['plague1', 'plague2', 'plague3', 'plague4', 'plague5']",
+        7: "['plague1', 'plague2', 'plague3', 'plague4', 'plague5', 'plague6']",
+        8: "['plague1', 'plague2', 'plague3', 'plague4', 'plague5', 'plague6', 'plague7']",
+        9: "['plague1', 'plague2', 'plague3', 'plague4', 'plague5', 'plague6', 'plague7', 'plague8']",
+        10: "['plague1', 'plague2', 'plague3', 'plague4', 'plague5', 'plague6', 'plague7', 'plague8', 'plague9']",
+    }
+    _reg_lines = _reg.splitlines()
+    validated_requires = 0
+    for number, requires in expected_requires.items():
+        rows = [line for line in _reg_lines if re.match(rf"^\s*\{{ number: {number}, id: 'plague{number}'", line)]
+        assert len(rows) == 1 and f"requires: {requires}, load:" in rows[0], \
+            f'源码注册表里第{number}灾的解锁条件变了：更新 build.py'
+        validated_requires += rows[0].count('requires:')
     assert not re.search(r"^\s*\{ number: .*wip: true", _reg, re.M), '源码注册表里还有 wip 章节：小红书包第一到第十灾都开放，确认后再改 build.py'
-    assert "requires: ['plague1', 'plague2'], load: () => import('./plague3/index.js') }" in rd(os.path.join(WORK, 'src/chapters/index.js')), '源码注册表里第三灾的解锁条件变了（要先通关第一、二灾）：更新 build.py'
+    assert validated_requires == 9, '源码注册表里第 2–10 灾的 requires 字段数量变了：更新 build.py'
+    if not a.ark:
+        # 小红书发行包不设关卡限制。精准地只移除第 2–10 灾对象里的 requires 字段，保留 load、成就和其它字段。
+        for number in expected_requires:
+            i = next(i for i, line in enumerate(_reg_lines) if re.match(rf"^\s*\{{ number: {number}, id: 'plague{number}'", line))
+            _reg_lines[i], removed = re.subn(r", requires: (?:'plague\d+'|\[[^\]]+\])(?=, load:)", '', _reg_lines[i])
+            assert removed == 1, f'小红书构建副本第{number}灾 requires 补丁未唯一命中'
+        _reg = '\n'.join(_reg_lines) + '\n'
+        assert not re.search(r"^\s*\{ number: (?:[2-9]|10), id: 'plague(?:[2-9]|10)'.*\brequires:", _reg, re.M), \
+            '小红书构建副本里仍有顺序解锁条件'
+        wr(os.path.join(WORK, 'src/chapters/index.js'), _reg)
+    else:
+        # 233 继续保留源码的顺序解锁行为。
+        assert len(re.findall(r"^\s*\{ number: (?:[2-9]|10), id: 'plague(?:[2-9]|10)'.*\brequires:", _reg, re.M)) == 9, \
+            '口袋方舟包的顺序解锁字段不完整'
 
     # ---- 补丁 4（声音版）：音频输出线路。audio.js 是程序合成（振荡器 / 噪声 / 卷积混响），总线最后一级 comp 原来直连 ac.destination；
     #      换成交给 audio_out.js：iPhone 上走 audioSession + MediaStream → <audio srcObject>（绕开静音拨片），其它平台直连（和原来一样）。
@@ -383,6 +434,11 @@ def main():
     #      只在副本里把 state.js / audio.js / main.js 的存储读写交给 window.__RLP_STORE；网页版源码不动。
     #      口袋方舟包没有小红书 Storage API，不需要这个文件，也不打这些补丁。
     if audio and not a.ark:
+        # 小红书不显示 233 的看广告提示按钮；移除只供该按钮调用的事件监听与广告依赖。
+        patch('src/main.js', [(
+            "  initHints({ ui, state, ctx });   // 灯泡按钮的流程（按钮本身只在 233 乐园版显示）\n",
+            "  // 小红书包不装载 233 乐园的看广告提示流程。\n",
+        )])
         patch('src/core/state.js', [
             ("  try { return window.localStorage.getItem(key); } catch { return null; }",
              "  try { return (window.__RLP_STORE || window.localStorage).getItem(key); } catch { return null; }"),
@@ -449,6 +505,49 @@ def main():
             "",
         )])
 
+    # ---- 小红书振动 / 赞赏：只改构建副本，源码、网页版与 --ark 无任何新钩子。
+    if not a.ark:
+        patch('src/core/hotspots.js', [(
+            "  busy.add(spec.id);\n  running++;",
+            "  busy.add(spec.id);\n  running++;\n"
+            "  if (window.__XHS && window.__XHS.haptic) window.__XHS.haptic.short('light');",
+        )])
+        patch('src/core/audio.js', [(
+            "  sfx(name) {\n    if (!ac) return;",
+            "  sfx(name) {\n"
+            "    // 拿到道具、合成、解锁和成就的集中反馈；静音 / 音频尚未解锁时也能给触感。\n"
+            "    if (window.__XHS && window.__XHS.haptic && ['pickup', 'combine', 'unlock', 'achievement'].includes(name)) window.__XHS.haptic.short('medium');\n"
+            "    if (!ac) return;",
+        )])
+        patch('src/main.js', [(
+            "  for (const evt of ['flag', 'inventory', 'view', 'achievement']) state.on(evt, scheduleSave);",
+            "  for (const evt of ['flag', 'inventory', 'view', 'achievement']) state.on(evt, scheduleSave);\n"
+            "  // 旗标变化是各章谜题步骤的集中进度入口；菜单 / 读档初始化不反馈，漫游坐标不属于旗标。\n"
+            "  state.on('flag', () => { if (state.saving && !ui.menu.visible && window.__XHS && window.__XHS.haptic) window.__XHS.haptic.short('medium'); });",
+        )])
+        patch('src/core/ui.js', [(
+            "  ending({ zh = '完', en = '' } = {}) {\n",
+            "  ending({ zh = '完', en = '' } = {}) {\n"
+            "    if (window.__XHS && window.__XHS.haptic) window.__XHS.haptic.long();\n",
+        )])
+        if XHS_REWARD:
+            patch('src/main.js', [(
+                "  bootDone();\n",
+                "  bootDone();\n  if (window.__XHS && window.__XHS.reward) window.__XHS.reward.start();\n",
+            )])
+            patch('src/core/ui.js', [(
+                "      requestAnimationFrame(() => m.classList.add('show'));",
+                "      requestAnimationFrame(() => {\n"
+                "        m.classList.add('show');\n"
+                "        if (window.__XHS && window.__XHS.reward) window.__XHS.reward.menu(links);\n"
+                "      });",
+            ), (
+                "    let sharing = false;\n    if (this.endingShare) {",
+                "    let sharing = false;\n"
+                "    if (window.__XHS && window.__XHS.reward) window.__XHS.reward.ending(row, () => { auto = false; note.textContent = ''; }, () => btn.style.opacity, (b) => shareBtns.push(b));\n"
+                "    if (this.endingShare) {",
+            )])
+
     # ---- 补丁 3b 生效断言（打包前直接查副本源码）：全景环必须是 async makeRing，buildSky 必须 await 它，循环里要有让出点。
     _sky = rd(os.path.join(WORK, 'src/art/sky.js'))
     assert 'async function makeRing' in _sky, 'sky.js 副本里没有 async function makeRing（补丁 3b 没生效）'
@@ -480,14 +579,24 @@ def main():
     if a.legacy:
         index = INDEX_LEGACY
     else:
+        assert INDEX_AUDIO.count('{cfg}') == 1, '声音配置占位符必须唯一'
         index = INDEX_AUDIO.replace('{cfg}', '' if a.release else '<script src="./audio_cfg.js"></script>\n')
         if not a.ark:   # 存档层在 compat.js 之后、rotate.js 之前；口袋方舟包不带它
+            assert index.count('<script src="./rotate.js"></script>\n') == 1, '存档层注入前 rotate.js 锚点必须唯一'
             index = index.replace('<script src="./rotate.js"></script>\n',
                                   '<script src="./storage_xhs.js"></script>\n<script src="./rotate.js"></script>\n')
             assert index.count('./storage_xhs.js') == 1, 'index.html 里没找到 storage_xhs.js 的位置'
         if a.ark:   # ark_cfg.js 要在 rotate.js 读它之前加载
+            assert index.count('<script src="./rotate.js"></script>\n') == 1, '口袋方舟配置注入前 rotate.js 锚点必须唯一'
             index = index.replace('<script src="./rotate.js"></script>\n', '<script src="./ark_cfg.js"></script>\n<script src="./rotate.js"></script>\n')
             assert index.count('./ark_cfg.js') == 1, 'index.html 里没找到 rotate.js 的位置'
+    if not a.ark:
+        anchor = '<script src="./game.js"></script>'
+        assert index.count(anchor) == 1, '小红书能力注入前 game.js 锚点必须唯一'
+        modules = ['xhs_haptics.js'] + (['xhs_reward.js'] if XHS_REWARD else [])
+        index = index.replace(anchor, ''.join(f'<script src="./{name}"></script>\n' for name in modules) + anchor)
+        for name in modules:
+            shutil.copy(os.path.join(HERE, name), os.path.join(DIST, name))
     wr(os.path.join(DIST, 'index.html'), index)
     shutil.copy(os.path.join(HERE, 'rotate.js'), os.path.join(DIST, 'rotate.js'))
     css = rd(os.path.join(ROOT, 'styles.css'))
@@ -495,6 +604,7 @@ def main():
         for line in STAGE_MIN:
             assert css.count(line) == 1, f'styles.css 里找不到 #stage 的 min() 行：{line.strip()}（样式改过了？更新 build.py 的 STAGE_MIN）'
             css = css.replace(line, '')
+        assert css.count('#stage {\n  --vh: 1vh;') == 1, '舞台样式注释补丁必须唯一命中'
         css = css.replace('#stage {\n  --vh: 1vh;', '#stage {\n  /* [小红书小工具] 舞台大小由 minitool.css 的 #rot #stage + rotate.js 提供（Chrome 61 不认 CSS 的 min()） */\n  --vh: 1vh;', 1)
         mini_css = rd(os.path.join(HERE, 'minitool.css'))
         if a.ark:
@@ -533,6 +643,11 @@ def main():
 
     # ---- 自检
     game = rd(os.path.join(DIST, 'game.js'))
+    if a.ark:
+        assert '__XHS' not in game and 'xhs_haptics' not in index and 'xhs_reward' not in index, '口袋方舟不能带振动 / 赞赏钩子'
+    else:
+        assert './xhs_haptics.js' in index and index.index('./xhs_haptics.js') < index.index('./game.js'), '振动模块必须先于游戏加载'
+        assert ('./xhs_reward.js' in index) == XHS_REWARD, '赞赏构建开关未生效'
     # willReadFrequently（补丁 3b）：压缩后的 game.js 里应该 >= 9 处 = sky.js 的 cpuCanvas 1 处（改前就有）
     #   + 本次新加的 8 处（materials.js 1、props_inner.js 1、props_lake.js 3、buildings.js 1、props_p3_grove.js 2）。
     #   改前实测 1 处；2026-10-27 改后实测 9 处（esbuild 只压掉注释和空白，对象键名保留）。
