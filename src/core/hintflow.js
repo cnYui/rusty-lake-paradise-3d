@@ -2,15 +2,22 @@
 // 激励视频广告（rewardad.js，只有 status 4 才算看完）→ 显示一条提示。广告可以一直看，看一次显示一条（当前最该做的那一条）。
 import { nextHint } from './hints.js';
 import { rewardAd } from './rewardad.js';
+import { isIqiyi } from './leyuan.js';
 
+const unsupportedMsg = () => (isIqiyi() ? '当前环境暂不支持广告，请在爱奇艺 App 里打开。' : '当前环境暂不支持广告，请在 233 乐园 App 里打开游戏。');
 const FAIL_TEXT = {
   closed: '广告没有看完，没有获得提示。',
   skipped: '广告没有看完，没有获得提示。',
   timeout: '广告确认超时，请稍后再试。',
-  sdk_missing: '当前环境暂不支持广告，请在 233 乐园 App 里打开游戏。',
-  unsupported: '当前环境暂不支持广告，请在 233 乐园 App 里打开游戏。',
+  sdk_missing: unsupportedMsg,
+  unsupported: unsupportedMsg,
 };
 const FAIL_DEFAULT = '广告暂时不可用，请稍后再试。';
+
+const failText = (reason) => {
+  const v = FAIL_TEXT[reason];
+  return typeof v === 'function' ? v() : (v || FAIL_DEFAULT);
+};
 
 /** ui / state / ctx 由 main.js 传入（ctx.chapter 是当前装载的章节）。 */
 export function initHints({ ui, state, ctx }) {
@@ -24,7 +31,7 @@ export function initHints({ ui, state, ctx }) {
     try {
       const first = nextHint(ctx.chapter, state);
       if (first.status !== 'task') { await show(first.text); return; }      // 通关 / 没有提示表：不放广告
-      if (!(await rewardAd.isSupported())) { await show(FAIL_TEXT.unsupported); return; }
+      if (!(await rewardAd.isSupported())) { await show(failText('unsupported')); return; }
 
       const ok = await ui.dialog({
         title: '提示',
@@ -42,7 +49,7 @@ export function initHints({ ui, state, ctx }) {
         });
       } finally { waiting.close(); }
 
-      if (!result.success) { await show(FAIL_TEXT[result.reason] || FAIL_DEFAULT); return; }
+      if (!result.success) { await show(failText(result.reason)); return; }
       // 广告看完后再算一次（以此刻的状态为准）
       await show(nextHint(ctx.chapter, state).text);
     } catch (err) {

@@ -62,13 +62,21 @@ function installLogFallback(w) {
   }
 }
 
+function hasIqiyiSdk(w) {
+  return !!(w && w.iqiyi && typeof w.iqiyi.nativeCallback === 'function');
+}
+
+function isIqiyiEnv(w) {
+  return !!(w && w.__RLP_IQIYI === true);
+}
+
 /**
- * 是否用模拟广告：（乐园预览 __PM_BUILD_PROFILE__ === 'fast'，或本机 localhost / 127.0.0.1 / [::1]）并且没有 MetaH5Ad。
+ * 是否用模拟广告：（乐园预览 __PM_BUILD_PROFILE__ === 'fast'，或本机 localhost / 127.0.0.1 / [::1]）并且没有宿主广告 SDK。
  * 线上发布的包不会跑在 localhost，也不会被注入 fast，所以玩家拿不到模拟广告。
  */
 export function isMockMode() {
   const w = getWindow();
-  if (!w || w.MetaH5Ad) return false;
+  if (!w || w.MetaH5Ad || (isIqiyiEnv(w) && hasIqiyiSdk(w))) return false;
   try {
     if (w.__PM_BUILD_PROFILE__ === 'fast') return true;
     const host = (w.location && w.location.hostname) || '';
@@ -82,6 +90,7 @@ export function isMockMode() {
 export async function isSupported(adType = AD_TYPE_REWARD_VIDEO) {
   const w = getWindow();
   if (isMockMode()) return true;
+  if (isIqiyiEnv(w)) return hasIqiyiSdk(w);
   if (!w || !w.MetaH5Ad || typeof w.MetaH5Ad.isAdSupport !== 'function') return false;
   return new Promise((resolve) => {
     try {
@@ -124,6 +133,35 @@ export async function showRewardVideoAd({ timeoutMs = REWARD_AD_TIMEOUT_MS, pick
   const w = getWindow();
   if (w) installLogFallback(w);
   if (isMockMode()) return showMock(pickMock);
+  if (isIqiyiEnv(w)) {
+    if (!hasIqiyiSdk(w)) return { success: false, status: null, reason: 'sdk_missing', mocked: false };
+    return new Promise((resolve) => {
+      let settled = false;
+      let timer = null;
+      const settle = (result) => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        log('iqiyi_settled', `${result.reason} code=${result.status}`, result.raw);
+        resolve(result);
+      };
+      timer = setTimeout(() => settle({ success: false, status: null, reason: 'timeout', mocked: false }), timeoutMs);
+      try {
+        w.iqiyi.nativeCallback('Ad', 'showRewardAdByH5Game', {}, (data) => {
+          const code = data?.code ?? null;
+          if (code === 1001) {
+            settle({ success: true, status: 1001, reason: 'rewarded', mocked: false, raw: data });
+          } else if (code === 1002 || code === 1003) {
+            settle({ success: false, status: code, reason: 'failed', mocked: false, raw: data });
+          } else {
+            settle({ success: false, status: code, reason: 'exception', mocked: false, raw: data });
+          }
+        });
+      } catch (error) {
+        settle({ success: false, status: null, reason: 'exception', mocked: false, error });
+      }
+    });
+  }
   if (!w || !w.MetaH5Ad || typeof w.MetaH5Ad.showAd !== 'function') {
     return { success: false, status: null, reason: 'sdk_missing', mocked: false };
   }

@@ -188,8 +188,16 @@ button { font-size: inherit; font-family: inherit; }
 .arrow-left i { border-width: 0.46em 0.7em 0.46em 0; border-color: transparent #111 transparent transparent; }
 .arrow-right { left: calc(100% - 3.1em); top: 50%; }
 .arrow-right i { border-width: 0.46em 0 0.46em 0.7em; border-color: transparent transparent transparent #111; }
-.arrow-down { left: 50%; top: calc(100% - 2.35em); }
-.arrow-down i { border-width: 0.62em 0.5em 0 0.5em; border-color: #111 transparent transparent transparent; }
+.arrow-down {
+  left: 2.6em; top: 2.6em;
+  border-radius: 50%;
+  background: rgba(236, 229, 211, 0.52);
+  box-shadow: 0 0 0.3em rgba(0, 0, 0, 0.35);
+  transition: opacity 0.25s ease, visibility 0.25s, top 0.3s ease, background 0.15s ease;
+}
+.arrow-down:hover { background: rgba(236, 229, 211, 0.8); }
+#stage.band-on .arrow-down { top: 7.2em; }
+.arrow-down i { border-width: 0.46em 0.7em 0.46em 0; border-color: transparent #111 transparent transparent; margin-left: -0.08em; }
 .arrow-up { left: 50%; top: 84%; }
 .arrow-up i { border-width: 0 0.55em 0.75em 0.55em; border-color: transparent transparent #111 transparent; }
 
@@ -634,7 +642,8 @@ button { font-size: inherit; font-family: inherit; }
 #stage.touch .arrow:hover i { transform: translate(-50%, -50%) scale(2.1); }
 #stage.touch .arrow-left { left: 3.2em; }
 #stage.touch .arrow-right { left: calc(100% - 3.6em); }
-#stage.touch .arrow-down { top: calc(100% - 3.3em); }
+#stage.touch .arrow-down { left: 3.4em; top: 3.4em; }
+#stage.touch.band-on .arrow-down { top: 8em; }
 #stage.touch .btn { font-size: 1.45em; padding: 0.55em 1.4em; }
 #stage.touch .menu-link { font-size: 1.5em; margin: 0 1em; padding: 0.3em 0.4em; }
 #stage.touch .panel-x { font-size: 2.6em; }

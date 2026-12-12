@@ -1,8 +1,17 @@
-// 233 乐园版开关。提示按钮（看广告得提示）只在 233 乐园版出现，网页版、小红书包、口袋方舟包都没有 MetaH5Ad。
-// 233 乐园的打包在 index.html 里先写 window.__RLP_233 = true；开发时用 ?leyuan=1 在本机看效果。
+// 233 乐园 / 爱奇艺提示与激励广告开关。只在 233 乐园包或爱奇艺包出现，网页版、小红书包无此入口。
+// 233 在 index.html / ark_cfg.js 注入 window.__RLP_233 = true，爱奇艺注入 window.__RLP_IQIYI = true。
+export function isIqiyi() {
+  try {
+    if (window.__RLP_IQIYI === true) return true;
+    return new URLSearchParams(location.search).get('iqiyi') === '1';
+  } catch {
+    return false;
+  }
+}
+
 export function isLeyuan() {
   try {
-    if (window.__RLP_233 === true) return true;
+    if (window.__RLP_233 === true || isIqiyi()) return true;
     return new URLSearchParams(location.search).get('leyuan') === '1';
   } catch {
     return false;
