@@ -43,7 +43,7 @@ def main():
         s = f.read()
     assert '__RLP_IQIYI' not in s, 'ark_cfg.js 已经有 __RLP_IQIYI'
     with open(cfg, 'w', encoding='utf-8', newline='') as f:
-        f.write(s.rstrip('\n') + '\n// 爱奇艺互动小应用：显示提示按钮并走爱奇艺激励广告（见 src/core/leyuan.js、rewardad.js）\nwindow.__RLP_IQIYI = true;\n')
+        f.write(s.rstrip('\n') + '\n// 爱奇艺互动小应用：显示提示按钮并走爱奇艺激励广告（见 src/core/leyuan.js、rewardad.js）\nwindow.__RLP_IQIYI = true;\nwindow.__RLP_NOROT = false;\n')
 
     idx = os.path.join(out, 'index.html')
     with open(idx, encoding='utf-8', newline='') as f:
@@ -52,7 +52,9 @@ def main():
     anchor = '<script src="./ark_cfg.js"></script>'
     assert h.count(anchor) == 1, 'index.html 里找不到 ark_cfg.js 的 script 标签'
     assert SDK_URL not in h
-    h = h.replace(anchor, anchor + f'\n<script async src="{SDK_URL}"></script>')
+    import shutil
+    shutil.copyfile(os.path.join(HERE, 'iq_orient.js'), os.path.join(out, 'iq_orient.js'))
+    h = h.replace(anchor, anchor + f'\n<script async src="{SDK_URL}"></script>\n<script src="./iq_orient.js"></script>')
     with open(idx, 'w', encoding='utf-8', newline='') as f:
         f.write(h)
 
