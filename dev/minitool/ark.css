@@ -1,6 +1,5 @@
 /* ------------------------------------------------------------------ 口袋方舟（233 乐园）外壳
-   build.py --ark 把它拼在 minitool.css 之后。平台 WebView 本来就是横屏：ark_cfg.js 设置 window.__RLP_NOROT，rotate.js 不再旋转竖屏，
-   竖屏时显示游戏自带的 .rotate-hint；这里只处理页面滚动、点击高亮和 iOS 安全区（刘海 / Home 条）。
+   build.py --ark 把它拼在 minitool.css 之后。横屏时保留原生方向，竖屏时由 rotate.js 旋转画面并换算坐标。这里只处理页面滚动、点击高亮和 iOS 安全区（刘海 / Home 条）。
    只用 Chrome 60 就认的写法：不用 min() / max() / clamp() / aspect-ratio / flex gap / inset / dvh。 */
 html, body {
   overflow: hidden;
@@ -27,4 +26,10 @@ html, body {
   min-width: 44px; min-height: 44px;
   -webkit-transform: translate(-50%, -50%);
   transform: translate(-50%, -50%);
+}
+
+/* 横屏已由容器或旋转脚本负责，避免竖屏媒体查询再次盖住舞台。 */
+html.rlp-landscape .rotate-hint { display: none !important; }
+@media (orientation: portrait) {
+  html.rlp-landscape #rot { padding: 0; }
 }
