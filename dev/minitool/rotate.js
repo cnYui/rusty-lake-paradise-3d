@@ -274,10 +274,12 @@
   // ------------------------------------------------------------------ 竖屏旋转
   // 容器永远是竖屏、页面没法让它转：只要窗口是竖的就把画面转 90°，不管是不是手机（电脑上的小红书模拟器也是竖的）。
   // 网址加 ?rot=0 可以关掉（调试用）
-  // 口袋方舟版（build.py --ark 生成的 ark_cfg.js 设置 window.__RLP_NOROT）：平台的 WebView 本来就是横屏，不旋转、不改事件坐标和元素矩形的读数，
-  // 竖屏时由游戏自带的 .rotate-hint 提示玩家横过来；并把 #rot 的 safe-area padding（ark.css）从可用宽高里扣掉，舞台留在安全区内。
-  var noRot = !!window.__RLP_NOROT;
-  var canRot = !noRot && new URLSearchParams(location.search).get('rot') !== '0';
+  // 渠道未能切换系统方向时，沿用画面与输入坐标的同一套旋转。
+  var forceLandscape = !!(window.__RLP_233 || window.__RLP_IQIYI);
+  var noRot = !!window.__RLP_NOROT && !forceLandscape;
+  var canRot = forceLandscape || (!noRot && new URLSearchParams(location.search).get('rot') !== '0');
+  if (forceLandscape) document.documentElement.classList.add('rlp-landscape');
+
   var S = window.__RLP_ROT = { rot: false, fw: window.innerWidth, fh: window.innerHeight };
 
   function layout() {
@@ -286,8 +288,8 @@
     if (!fw || !fh) return;   // 容器还没给 WebView 定大小：保持上一次的布局
     S.fw = fw; S.fh = fh;
     S.rot = canRot && fh > fw;
-    var padW = 0, padH = 0;   // 安全区 padding（只有 noRot 版会有，其它情况恒为 0）
-    if (noRot) {
+    var padW = 0, padH = 0;   // 安全区 padding（原生横屏保留安全区）
+    if (noRot || (forceLandscape && !S.rot)) {
       try {
         var cs = window.getComputedStyle(box);
         padW = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
