@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CRAB_LEVELS, initialShells, canPlaceShell, traceCrab, windowSolved, moveTab, WINDOW_SLOTS } from '../../src/chapters/plague4/puzzles.js';
-import { HUMAN, REAL, checkSize, seatedTop } from '../../src/art/scale.js';
+import { HUMAN, REAL, checkSize, seatedTop } from '../../src/shared/art-kit/scale.js';
 
 const solutions = [
   [[2, 2], [2, 0], [6, 0]],

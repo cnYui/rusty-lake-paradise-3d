@@ -6,7 +6,7 @@
 // window.VIEW = { scene, camera, rigs, advance(sec), render() }；加载完成后 window.VIEW_READY = true。
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { tick } from '../../src/core/tween.js';
+import { tick } from '../../src/shared/core/tween.js';
 
 const q = new URLSearchParams(location.search);
 const info = document.getElementById('info');

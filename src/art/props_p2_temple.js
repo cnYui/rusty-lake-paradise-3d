@@ -2,7 +2,6 @@
 import { THREE, TAU, toon, mesh, rod, merge, motion, woodMaterial } from './props_p2_shared.js';
 import { makeSideTable } from './props_p2_house.js';
 import { FACTORIES as FROGS } from './props_frogs.js';
-
 export function makeStool(){const o=makeSideTable({height:.45,radius:.225,color:'#ad9476'});o.getObjectByName('table_top').name='stool_top';return o;}
 export function makeWoodPile(){
   const root=new THREE.Group(),logs=[];for(let i=0;i<8;i++){const a=i*.93;logs.push(rod([Math.cos(a)*-.4,.04+i*.012,Math.sin(a)*-.18],[Math.cos(a)*.4,.08+i*.012,Math.sin(a)*.18],.032,8,.023));}
@@ -38,6 +37,5 @@ export function makeDialCabinet(){
   root.setSolved=on=>{solved.visible=!!on;hole.visible=!on;return Promise.resolve();};root.solve=()=>root.setSolved(true);
   root.setOpen=on=>{door.visible=!on;return Promise.resolve();};root.open=()=>root.setOpen(true);
   root.setFlute=on=>{flute.visible=!!on;return Promise.resolve();};root.takeFlute=()=>root.setFlute(false);
-  root.dial=dial;return root;
-}
+  root.dial=dial;return root; }
 export const FACTORIES={temple_stool:makeStool,dial_cabinet:makeDialCabinet,wood_pile:makeWoodPile};

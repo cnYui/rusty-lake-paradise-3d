@@ -3,8 +3,7 @@ import { W, SPOTS, addCircle } from './world.js';
 import { character, prop, closeup, instant, numberFlag } from './shared.js';
 import { SPAWN, SPAWN_PAIRS, IDA_COLORS, IDA_FINAL_PHRASE } from './puzzles.js';
 import { T } from './text.js';
-let S;
-const spawnState=ctx=>({mask:numberFlag(ctx,'spawn_mask',SPAWN.full),pending:numberFlag(ctx,'spawn_pending')});
+let S; const spawnState=ctx=>({mask:numberFlag(ctx,'spawn_mask',SPAWN.full),pending:numberFlag(ctx,'spawn_pending')});
 export async function setup(ctx) {
   const gerard=character(ctx,'gerard',SPOTS.gerard),ida=character(ctx,'ida',SPOTS.ida),basin=prop(ctx,'spawn_basin',SPOTS.basin);
   for(const [spot,r]of[[SPOTS.gerard,.38],[SPOTS.ida,.27],[SPOTS.basin,.62]])addCircle(spot.pos[0],spot.pos[2],r);
@@ -17,8 +16,7 @@ export async function setup(ctx) {
     if(ctx.state.view!=='gerard')return ctx.go('gerard');
     if(!ctx.flag('gerard_swallowed'))return ctx.cutscene(async()=>{await gerard.swallowKey();ctx.setFlag('gerard_swallowed');});
     await ctx.thought(gerard.headTop,ctx.flag('gerard_drank')?'bowl':'frog_soup');
-  },onItem:{frog_soup:()=>ctx.cutscene(async()=>{
-    if(ctx.flag('gerard_drank'))return;
+  },onItem:{frog_soup:()=>ctx.cutscene(async()=>{ if(ctx.flag('gerard_drank'))return;
     if(!ctx.flag('gerard_swallowed')){await gerard.swallowKey();ctx.setFlag('gerard_swallowed');}
     ctx.sfx('soup_pour');await gerard.drinkSoup();ctx.replace('frog_soup','bowl');ctx.setFlag('gerard_drank');await ctx.thought(gerard.headTop,'bowl');
   }),bowl:()=>ctx.cutscene(async()=>{
@@ -35,22 +33,18 @@ export async function setup(ctx) {
   })});
   ctx.hotspots.define({id:'ida_frog',views:['ida'],object:ida.frog,cursor:'grab',when:()=>!ctx.flag('ida_frog_taken'),onClick:async()=>{
     if(numberFlag(ctx,'ida_phrase')<IDA_FINAL_PHRASE){ctx.sfx('frog_croak');return ida.croak();}ctx.setFlag('ida_frog_taken');ida.showFrog(false);await ctx.give('frog_orange',{from:ida.frog});
-  }});
-  ctx.hotspots.define({id:'spawn_basin',views:['pump_clearing'],object:basin,cursor:'zoom',goto:'spawn_basin'});
+  }}); ctx.hotspots.define({id:'spawn_basin',views:['pump_clearing'],object:basin,cursor:'zoom',goto:'spawn_basin'});
   for(let i=1;i<=12;i++)ctx.hotspots.define({id:`spawn_${i}`,views:['spawn_basin'],object:basin.getObjectByName(`clump_${i}`),cursor:'pointer',when:()=>!ctx.flag('spawn_cleared')&&SPAWN.isOn(spawnState(ctx).mask,i),onClick:()=>ctx.cutscene(async()=>{
     const next=SPAWN.press(spawnState(ctx),i);ctx.setFlag('spawn_mask',next.mask);ctx.setFlag('spawn_pending',next.pending);
     if(next.kind==='fail'){ctx.sfx('spawn_rise');await basin.press(i);await Promise.all(Array.from({length:12},(_,j)=>basin.setClump(j+1,true)));await ctx.wait(180);return;}
     ctx.sfx('spawn_sink');await basin.setClump(i,false);
     if(next.kind==='win'){ctx.setFlag('spawn_cleared');await ctx.wait(470);await ctx.ui.flash('#e8c27a');await basin.showFrog(true);}
-  })});
-  const basinFrog=basin.getObjectByName('basin_frog');
+  })}); const basinFrog=basin.getObjectByName('basin_frog');
   ctx.hotspots.define({id:'spawn_frog',views:['spawn_basin'],object:basinFrog,cursor:'grab',when:()=>ctx.flag('spawn_cleared')&&!ctx.flag('spawn_frog_taken'),onClick:async()=>{ctx.setFlag('spawn_frog_taken');basin.hideFrog();await ctx.give('frog',{from:basinFrog});}});
   ctx.hotspots.define({id:'spawn_water',views:['spawn_basin'],object:basin.getObjectByName('basin_water'),cursor:'pointer',when:()=>ctx.flag('spawn_frog_taken'),onClick:()=>ctx.cutscene(async()=>{
     if(ctx.flag('reflection_seen'))return;const n=numberFlag(ctx,'reflection_taps')+1;ctx.setFlag('reflection_taps',n);if(n===2){ctx.sfx('memory_whoosh');await basin.showVision(true);}if(n>=3){ctx.setFlag('reflection_seen');ctx.achieve('reflection_in_the_water');}
-  })});
-}
-export function sync(ctx) {
-  if(!S)return;const {gerard,ida,basin}=S;gerard.reset();
+  })}); }
+export function sync(ctx) { if(!S)return;const {gerard,ida,basin}=S;gerard.reset();
   if(ctx.flag('gerard_drank'))gerard.drinkSoup(instant);
   if(ctx.flag('gerard_bowl')){gerard.holdBowl(true,instant);gerard.vomit(instant);}gerard.bowlObj.getObjectByName('bowl_key_item').visible=!ctx.flag('key_taken');
   ida.setFrogColor(IDA_COLORS[Math.min(5,numberFlag(ctx,'ida_phrase'))]);ida.showFrog(!ctx.flag('ida_frog_taken'));ida.holdFlute(!!ctx.flag('ida_playing'),instant);

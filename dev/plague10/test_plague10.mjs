@@ -11,7 +11,7 @@ import {
   HEX_START, turnHex, hexDone, hexClicks, PEOPLE, MASK_OF, MASKS, maskFits, allMasked,
 } from '../../src/chapters/plague10/rules.js';
 import { HINTS } from '../../src/chapters/plague10/hints.js';
-import { pendingHints } from '../../src/core/hints.js';
+import { pendingHints } from '../../src/shared/core/hints.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const play = (seq, step = 0) => seq.reduce((s, side) => drumHit(s, side), step);

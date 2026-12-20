@@ -1,6 +1,5 @@
 // 第七灾物品。模型和物品栏图标共用 props_p7 工厂。
 import { makeProp } from '../../art/props.js';
-
 const ITEM_DEFS = [
   { id: 'scarf', zh: '围巾', en: 'Scarf', model: 'p7_scarf', icon: { rot: [0.4, 0.2, 0], scale: 1.0 } },
   { id: 'branches', zh: '树枝', en: 'Branches', model: 'p7_branches', icon: { rot: [0.2, 0, 0.5], scale: 1.0 } },
@@ -19,13 +18,8 @@ const ITEM_DEFS = [
   { id: 'diamond_snow', zh: '钻石', en: 'Diamond', model: 'p7_diamond', icon: { rot: [0.3, 0.3, 0], scale: 1.1 } },
   { id: 'diamond_youth', zh: '钻石', en: 'Diamond', model: 'p7_diamond', icon: { rot: [0.3, 0.3, 0], scale: 1.1 } },
   { id: 'crystal_ball', zh: '最强的水晶球', en: 'Mighty crystal ball', model: 'p7_crystal_ball', icon: { rot: [0.15, 0.2, 0], scale: 1.0 } },
-  { id: 'black_cube', zh: '黑方块', en: 'Black cube', model: 'black_cube', icon: { rot: [0.12, -0.12, 0], scale: 0.95 } },
-];
-
-export function defineItems(ctx) {
-  for (const def of ITEM_DEFS) {
-    ctx.items.define({ id: def.id, name: { zh: def.zh, en: def.en }, model: () => makeProp(def.model), icon: def.icon });
-  }
+  { id: 'black_cube', zh: '黑方块', en: 'Black cube', model: 'black_cube', icon: { rot: [0.12, -0.12, 0], scale: 0.95 } }, ];
+export function defineItems(ctx) { for (const def of ITEM_DEFS) {
+    ctx.items.define({ id: def.id, name: { zh: def.zh, en: def.en }, model: () => makeProp(def.model), icon: def.icon }); }
 }
-
 export { ITEM_DEFS };

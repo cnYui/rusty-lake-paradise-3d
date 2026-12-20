@@ -2,10 +2,7 @@
 import { makeProp } from '../../art/props.js';
 import { FLY_FACTORIES } from '../../art/props_flies.js';
 import { T } from './text.js';
-
-export function defineItems(ctx) {
-  for (const [id, name] of Object.entries(T.names)) {
+export function defineItems(ctx) { for (const [id, name] of Object.entries(T.names)) {
     const factory = FLY_FACTORIES[id] || (() => makeProp(id === 'branch' ? 'stick' : id));
-    ctx.items.define({ id, name: { zh: name }, model: factory });
-  }
+    ctx.items.define({ id, name: { zh: name }, model: factory }); }
 }

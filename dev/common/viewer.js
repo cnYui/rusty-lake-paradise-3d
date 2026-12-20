@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { tick } from '../../src/core/tween.js';
+import { tick } from '../../src/shared/core/tween.js';
 
 const q = new URLSearchParams(location.search);
 const info = document.getElementById('info');

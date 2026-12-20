@@ -1,14 +1,11 @@
 // 厨房道具复现陶锅肩线、铁架、砖圈和木器结构；状态方法可逆，供新游戏和读档恢复。
 import { THREE, TAU, toon, unlit, mesh, lathe, rod, merge, hit, motion, woodMaterial, seg } from './props_p2_shared.js';
-
 export function makeSideTable({ height = .55, radius = .24, color = '#998066' } = {}) {
   const root=new THREE.Group(),wood=woodMaterial(color,31);
   mesh(root,new THREE.CylinderGeometry(radius,radius*.96,.04,40),wood,'table_top',[0,height,0]);
   const legs=[];for(let i=0;i<3;i++){const a=i/3*TAU+.3;legs.push(rod([Math.sin(a)*radius*.92,.01,Math.cos(a)*radius*.92],[Math.sin(a)*radius*.66,height-.015,Math.cos(a)*radius*.66],.022,10,.016));}
-  merge(root,legs,wood,'table_legs');return root;
-}
-export function makeChest(){
-  const root=new THREE.Group(),wood=woodMaterial('#8e644c',12),edge=woodMaterial('#634736',8);
+  merge(root,legs,wood,'table_legs');return root; }
+export function makeChest(){ const root=new THREE.Group(),wood=woodMaterial('#8e644c',12),edge=woodMaterial('#634736',8);
   mesh(root,new THREE.BoxGeometry(.42,.23,.3),wood,'chest_box',[0,.14,0]);
   mesh(root,new THREE.BoxGeometry(.365,.015,.25),toon('#32251d'),'chest_inside',[0,.261,0]);
   const trims=[];for(const x of[-.2,.2])trims.push(new THREE.BoxGeometry(.022,.23,.32).translate(x,.14,0));
@@ -21,14 +18,12 @@ export function makeChest(){
   hit(root,'chest_hit',[.46,.32,.34],[0,.16,0]);
   let opened=false;root.setOpen=(on,opts={})=>{const from=lid.rotation.x,to=on?-Math.PI*.52:0;opened=on;return motion(800,k=>{lid.rotation.x=from+(to-from)*k;},opts);};root.open=opts=>root.setOpen(true,opts);root.isOpen=()=>opened;return root;
 }
-export function makeMemoryFrame({w=1.3,h=1.25}={}){
-  const root=new THREE.Group(),ink=toon('#151716',{outline:false});
+export function makeMemoryFrame({w=1.3,h=1.25}={}){ const root=new THREE.Group(),ink=toon('#151716',{outline:false});
   const edges=[mesh(root,new THREE.BoxGeometry(w,.015,.012),ink,'bottom',[0,0,0]),mesh(root,new THREE.BoxGeometry(.015,h,.012),ink,'right',[w/2,h/2,0]),mesh(root,new THREE.BoxGeometry(w,.015,.012),ink,'top',[0,h,0]),mesh(root,new THREE.BoxGeometry(.015,h,.012),ink,'left',[-w/2,h/2,0])];
   const pose=k=>edges.forEach((e,i)=>{const t=seg(k,i/4,(i+1)/4);e.visible=t>0;const horizontal=i%2===0;e.scale[horizontal?'x':'y']=Math.max(.001,t);if(i===0)e.position.x=-w/2+w*t/2;if(i===1)e.position.y=h*t/2;if(i===2)e.position.x=w/2-w*t/2;if(i===3)e.position.y=h-h*t/2;});
   root.draw=(k=1,opts={})=>motion(1100,t=>pose(k*t),opts);root.erase=opts=>motion(900,k=>pose(1-k),opts);root.setProgress=pose;pose(0);return root;
 }
-export function makeCauldron(){
-  const root=new THREE.Group();root.name='cauldron';
+export function makeCauldron(){ const root=new THREE.Group();root.name='cauldron';
   const ceramic=toon('#a18f8d'),iron=toon('#7c7a74'),brick=toon('#a08770'),dark=toon('#524948',{outline:false});
   const pot=mesh(root,lathe([[.01,.35],[.23,.35],[.28,.4],[.315,.51],[.325,.58],[.36,.6],[.32,.77],[.29,.86],[.31,.88],[.31,.905],[.278,.898],[.274,.874],[.262,.84],[.29,.75],[.3,.62],[.29,.5],[.22,.39],[.01,.39]]),ceramic,'cauldron_body');
   for(const[r,y]of[[.316,.371],[.355,.599],[.302,.891]])mesh(root,new THREE.TorusGeometry(r,.007,6,64),toon('#66595a',{outline:false}),'pot_seam',[0,y,0],[Math.PI/2,0,0]);
@@ -52,6 +47,5 @@ export function makeCauldron(){
   root.dropFrog=frog=>{root.add(frog);const from=top.position.clone();frog.position.copy(from);return motion(900,k=>{frog.position.set(from.x,from.y-(from.y-.78)*k+Math.sin(k*Math.PI)*.09,from.z);frog.scale.setScalar(1-k*.4);if(k===1)root.remove(frog);});};
   root.glow=on=>{glow.visible=!!on;glowUntil=time+5;return Promise.resolve();};root.steam=on=>{steam.visible=!!on;return Promise.resolve();};
   root.update=(dt,t)=>{time=t;for(let i=0;i<fire.children.length;i++){const m=fire.children[i];m.scale.y=m.userData.base.y*(.78+Math.sin(t*12+i*1.6)*.22);m.rotation.z=Math.sin(t*9+i)*.18;}for(const m of steam.children){const k=(t*.22+m.userData.phase)%1;m.position.set(Math.sin(k*7+m.userData.phase*8)*.1,.9+k*.53,Math.cos(k*5)*.09);m.scale.setScalar(.5+k*1.7);m.material.opacity=Math.sin(k*Math.PI)*.12;}if(glow.visible&&t>glowUntil)glow.visible=false;};
-  root.userData.frogs=()=>count;root.userData.pot=pot;return root;
-}
+  root.userData.frogs=()=>count;root.userData.pot=pot;return root; }
 export const FACTORIES={cauldron:makeCauldron,side_table:makeSideTable,chest:makeChest,memory_frame:makeMemoryFrame};

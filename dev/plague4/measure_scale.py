@@ -1,4 +1,4 @@
-"""量第四灾布景里每个模型的真实尺寸（米），和 src/art/scale.js 里的现实参考对照。
+"""量第四灾布景里每个模型的真实尺寸（米），和 src/shared/art-kit/scale.js 里的现实参考对照。
 
 用法（项目根目录）：python dev/plague4/measure_scale.py
 输出两张表：布景模型（宽 × 高 × 深，只算当前可见的网格）和人物默认姿势的身高；超出容差标 ✗。
@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'common'))
 from shot import serve  # noqa: E402
 
 MEASURE = """async () => {
-  const { REAL, HUMAN, checkSize } = await import('/src/art/scale.js');
+  const { REAL, HUMAN, checkSize } = await import('/src/shared/art-kit/scale.js');
   const THREE = RLP.ctx.THREE, W = RLP.ctx.p4.world, box = new THREE.Box3(), size = new THREE.Vector3(), tmp = new THREE.Box3();
   W.ctx.world.root.updateMatrixWorld(true);
   const visibleBox = (root) => {

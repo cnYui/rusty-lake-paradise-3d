@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
-import { nextHint, pendingHints, isDone } from '../../src/core/hints.js';
-import { isMockMode, normalizeAdResult } from '../../src/core/rewardad.js';
+import { nextHint, pendingHints, isDone } from '../../src/shared/core/hints.js';
+import { isMockMode, normalizeAdResult } from '../../src/shared/core/rewardad.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const CHAPTERS = ['plague1', 'plague2', 'plague3', 'plague4', 'plague5', 'plague6', 'plague7', 'plague8', 'plague9', 'plague10'];
@@ -90,14 +90,14 @@ async function withWindow(win, fn) {
 const ev = (status, code = 0) => ({ adType: 1, code, message: 'success', data: { type: 1, status } });
 
 test('广告：真实 SDK 多次回调 0 → 3 → 4 → 4，只在 4 结算一次、不被过程态打断', async () => {
-  const { showRewardVideoAd } = await import('../../src/core/rewardad.js');
+  const { showRewardVideoAd } = await import('../../src/shared/core/rewardad.js');
   const sdk = { isAdSupport: (t, cb) => cb({ code: 0, data: 1 }), showAd: (t, cb) => { setTimeout(() => { cb(ev(0)); cb(ev(3)); cb(ev(4)); cb(ev(4)); }, 5); } };
   const r = await withWindow({ MetaH5Ad: sdk, location: { hostname: 'x.example' } }, () => showRewardVideoAd({ timeoutMs: 2000 }));
   assert.deepEqual([r.success, r.status, r.reason, r.mocked], [true, 4, 'rewarded', false]);
 });
 
 test('广告：关闭 / 跳过 / 失败 / code 非 0 / 超时都不给奖励', async () => {
-  const { showRewardVideoAd } = await import('../../src/core/rewardad.js');
+  const { showRewardVideoAd } = await import('../../src/shared/core/rewardad.js');
   const run = (events, timeoutMs = 2000) => {
     const sdk = { isAdSupport: (t, cb) => cb({ code: 0, data: 1 }), showAd: (t, cb) => setTimeout(() => events.forEach((e) => cb(e)), 5) };
     return withWindow({ MetaH5Ad: sdk, location: { hostname: 'x.example' } }, () => showRewardVideoAd({ timeoutMs }));
@@ -111,7 +111,7 @@ test('广告：关闭 / 跳过 / 失败 / code 非 0 / 超时都不给奖励', a
 });
 
 test('广告：不支持 / 没有 SDK 的真机环境不模拟，直接说不支持', async () => {
-  const { showRewardVideoAd, isSupported } = await import('../../src/core/rewardad.js');
+  const { showRewardVideoAd, isSupported } = await import('../../src/shared/core/rewardad.js');
   const prod = { location: { hostname: 'game.example.com' } };                 // 线上、没注入档位、没有 SDK
   assert.equal(await withWindow(prod, () => isSupported()), false);
   assert.equal((await withWindow(prod, () => showRewardVideoAd({ pickMock: async () => 'rewarded' }))).reason, 'sdk_missing');
@@ -121,7 +121,7 @@ test('广告：不支持 / 没有 SDK 的真机环境不模拟，直接说不支
 });
 
 test('广告：本机 localhost / 乐园预览（fast）且没有 SDK 才模拟，结果由 pickMock 决定', async () => {
-  const { showRewardVideoAd, isSupported } = await import('../../src/core/rewardad.js');
+  const { showRewardVideoAd, isSupported } = await import('../../src/shared/core/rewardad.js');
   const local = { location: { hostname: '127.0.0.1' } };
   const fast = { __PM_BUILD_PROFILE__: 'fast', location: { hostname: 'preview.example' } };
   for (const win of [local, fast]) {

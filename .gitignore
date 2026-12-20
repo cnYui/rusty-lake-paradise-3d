@@ -20,4 +20,6 @@ upload/**/*.zip
 
 # 233 可重建发布目录和浏览器验收截图
 /dev/minitool/dist-*/
+/dev/minitool/_test_out/
 /dev/minitool/_test_out_*/
+.claude/settings.local.json
