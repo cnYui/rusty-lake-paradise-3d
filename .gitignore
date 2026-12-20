@@ -23,3 +23,6 @@ upload/**/*.zip
 /dev/minitool/_test_out/
 /dev/minitool/_test_out_*/
 .claude/settings.local.json
+/.233-agent/
+/publish.json
+/publish.env
