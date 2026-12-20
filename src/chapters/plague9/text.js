@@ -108,8 +108,9 @@ export const T = {
 };
 
 export const ACHIEVEMENTS = {
-  p9_woodpecker: { zh: '啄木鸟', en: 'Woodpecker' },
-  p9_zodiac: { zh: '星座', en: 'Zodiac' },
-  p9_blood_moon: { zh: '血月', en: 'Blood Moon' },
-  p9_shadow_play: { zh: '影子戏', en: 'Shadow Play' },
+  p9_moon: { zh: '月下凝望', en: 'Watch the Moon' },
+  p9_bird: { zh: '塔外掠影', en: 'Night Flight' },
+  p9_bones: { zh: '母亲的遗骨', en: 'What Remains' },
+  p9_crow: { zh: '火中鸦', en: 'Raven in the Embers' },
+  p9_sign: { zh: '第九个符号', en: 'Ninth Mark' },
 };

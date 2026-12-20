@@ -44,8 +44,9 @@ export const T = {
 };
 
 export const ACHIEVEMENTS = {
-  p4_crab: { zh: '借来的壳', en: 'Borrowed Shells' },          // 寄居蟹三轮全部过关，苍蝇人吃掉最后一只
-  p4_hearts: { zh: '三颗心', en: 'Three Hearts' },               // 猫头鹰图腾吃满三颗心
-  p4_card: { zh: '洞底的红心', en: 'Heart at the Bottom' },       // 地洞底部的红心牌
-  p4_memory: { zh: '父亲与儿子', en: 'Father and Son' },          // 神殿里的父子回忆
+  p4_flight: { zh: '破茧', en: 'First Wings' },
+  p4_ghost: { zh: '窗后的访客', en: 'Visitor at the Window' },
+  p4_trick: { zh: '洞里的把戏', en: 'Sleight of Hand' },
+  p4_father: { zh: '空椅子', en: 'Empty Chair' },
+  p4_sign: { zh: '第四个符号', en: 'Fourth Mark' },
 };

@@ -187,7 +187,7 @@ export async function setup(ctx) {
   hs('p5_barrel_zoom', ['p5_forest'], W.barrel, { goto: 'p5_barrel' });
   hs('p5_house_entry', ['p5_house'], proxy([2.0, 2.3, 0.45], [3, 1.65, -11.35], ext), { goto: 'p5_kitchen' });
   hs('p5_kitchen_exit', ['p5_kitchen'], proxy([1.2, 2.25, 0.3], [K, 1.15, 2.85], house), { goto: 'p5_house' });
-  hs('p5_dining_entry', ['p5_kitchen'], W.diningDoor, { goto: 'p5_dining' });
+  hs('p5_dining_entry', ['p5_kitchen'], W.diningDoor, { onClick: () => { if (ctx.flag('p5_unwrapped')) ctx.setFlag('p5_returned'); return ctx.go('p5_dining'); } });
   hs('p5_plate_zoom', ['p5_dining'], W.plate, { goto: 'p5_table' });
   hs('p5_cutboard_zoom', ['p5_kitchen'], W.cutboard, { goto: 'p5_cutboard' });
   hs('p5_pot_zoom', ['p5_kitchen'], W.pot, { goto: 'p5_pot' });
@@ -204,6 +204,7 @@ export async function setup(ctx) {
 }
 
 export function sync(ctx) {
+  W.fatherRig.setBandage(!ctx.flag('p5_unwrapped'));
   if (!W.ctx) return;
   ctx.world.lake.setBlood(0); ctx.world.lake.setPool(false);
   W.cow.setState({ cured: !!ctx.flag('cow_cured'), meat: !!ctx.flag('cow_meat_taken'), pairs: ctx.flag('cow_pairs') || [], selected: ctx.flag('cow_selected') ?? null });

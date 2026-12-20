@@ -127,9 +127,9 @@ export default {
   walkthrough: [
     ...world.walkthrough, ...house.walkthrough, ...temple.walkthrough, ...forest.walkthrough,
     { go: 'pump_clearing' }, { click: 'ida' }, { click: 'ida' }, { use: 'frog_flute', on: 'ida' },
-    { repeat: 5, step: { click: 'ida_flute' } }, { click: 'ida_frog' },
+    { repeat: 5, step: { click: 'ida_flute' } }, { click: 'ida_frog' }, { back: true }, { click: 'ida' }, { click: 'p2_eye' }, { click: 'p2_mark' },
     ...beach.walkthrough,
-    { go: 'beach_left' }, { click: 'david' }, { click: 'david' }, { use: 'belt', on: 'david' }, { click: 'david_frog' },
+    { go: 'beach_left' }, { click: 'david' }, { click: 'david' }, { use: 'belt', on: 'david' }, { click: 'david_frog' }, { back: true }, { use: 'frog_flute', on: 'david' },
     { go: 'house_clearing' }, { click: 'house_entry' }, { click: 'cauldron' },
     { repeat: 3, step: { use: 'frog', on: 'cauldron' } }, { use: 'frog_orange', on: 'cauldron' },
     { use: 'wood', on: 'cauldron_fire' }, { use: 'candle', on: 'cauldron_fire' }, { use: 'bowl', on: 'cauldron' },

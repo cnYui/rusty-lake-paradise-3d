@@ -37,7 +37,9 @@ export const T = {
 };
 
 export const ACHIEVEMENTS = {
-  sickly_cow: { zh: '病牛', en: 'Sickly Cow' },
-  perfect_constellation: { zh: '星图', en: 'Constellation' },
-  p5_harvest: { zh: '收获', en: 'Harvest' },
+  p5_cow: { zh: '三声牛鸣', en: 'Three Moos' },
+  p5_cheese: { zh: '父亲的奶酪', en: 'A Taste of Cheese' },
+  p5_boar: { zh: '林间野猪', en: 'Boar on the Trail' },
+  p5_burger: { zh: '按图上菜', en: 'Just as Ordered' },
+  p5_sign: { zh: '第五个符号', en: 'Fifth Mark' },
 };

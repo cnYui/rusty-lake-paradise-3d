@@ -11,7 +11,7 @@ export const HINTS = [
 
   // ---- 雾里的树林和木屋 ----
   { id: 'chorus', after: ['gate'], done: (s) => s.flag('mantis_awake'),
-    text: '进门后路口的五棵树上各趴着一只蝗虫，趴得越高叫得越高。照门外乐谱架上那六个音的高低，按顺序点对应的蝗虫。' },
+    text: '进门后路口的五棵树上各趴着一只蝗虫，趴得越高叫得越高。照门外乐谱架上那六个音的高低，按顺序点对应的蝗虫。接着退出特写，去点蚱蜢，再多点几次地上的卵。' },
   { id: 'shovel', after: ['gate'], done: (s) => s.flag('shovel_taken'),
     text: '沿路走到木屋，进屋拿起白墙边的铲子。' },
   { id: 'moth', after: ['gate'], done: (s) => s.flag('moth_taken'),

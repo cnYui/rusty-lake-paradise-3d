@@ -81,7 +81,7 @@ export default {
     // 6 海滩：撬贻贝，挖 X，滑块，开盒拿球茎
     ...beach.shovelWalkthrough,
     // 7 白树空地：捕蝇草吃贻贝和耳朵 → 开花拿黄花；斧子砍红叉树进白桦林
-    ...forest.feedWalkthrough(['p3_mussel', 'p3_ear']), ...forest.flowerWalkthrough, ...temple.harveyWalkthrough, ...forest.chopWalkthrough,
+    ...forest.feedWalkthrough(['p3_mussel', 'p3_ear']), ...forest.flowerWalkthrough, ...forest.chopWalkthrough,
     // 8 白桦林：浆果、桦树汁、David 的桌子、幼虫吐球茎；神龛放黄花和两只花瓶
     { click: 'p3_grove_entry' }, { expectView: 'p3_grove' },
     ...grove.berryWalkthrough, ...grove.sapWalkthrough, ...grove.davidWalkthrough,
@@ -91,7 +91,7 @@ export default {
     ]),
     { click: 'p3_grove_exit' }, { expectView: 'forest_clearing' },
     // 9 小屋：钟罩里种两个球茎，收橙花和玫瑰
-    ...house.jarWalkthrough,
+    ...house.jarWalkthrough, ...temple.harveyWalkthrough,
     // 10 白桦林：两只花瓶插花 → 画像 → 回忆 → 拿黑方块
     { go: 'forest_clearing' }, { click: 'p3_grove_entry' }, { expectView: 'p3_grove' },
     ...grove.shrineWalkthrough([

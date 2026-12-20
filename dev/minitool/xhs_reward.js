@@ -42,7 +42,10 @@
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = className + ' xhs-reward-btn';
-    btn.textContent = '请作者吃颗糖';
+    if (className === 'menu-link') {
+            btn.setAttribute('aria-label','自愿赞赏');
+            btn.innerHTML='<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" style="vertical-align:middle;display:block"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 20.5C9.3 18.4 2.3 13.6 2.3 8.2C2.3 3 8.6 1.7 12 6.3C15.5 1.7 21.7 3 21.7 8.2C21.7 13.6 14.7 18.4 12 20.5Z"/></svg>';
+          } else btn.textContent='自愿赞赏';
     btn.addEventListener('click', function () {
       try { if (onClick) onClick(); invoke(); } catch (err) { /* 忽略异常 */ }
     });
@@ -58,7 +61,7 @@
         try {
           if (!available()) return;
           var mt = api.client.miniTool(9533, 'setCloseRetentionEnabled');
-          if (mt) Promise.resolve(mt.setCloseRetentionEnabled({ enabled: true })).catch(function () {});
+          if (mt) Promise.resolve(mt.setCloseRetentionEnabled({ enabled: false })).catch(function () {});
         } catch (err) { /* 不阻塞启动 */ }
       }).catch(function () {});
     },
@@ -67,7 +70,7 @@
         if (!available() || !document.documentElement.contains(links)) return;
         if (!links.querySelector('.xhs-reward-btn')) button(links, 'menu-link');
         // build.py 从菜单第一次可交互显示的 requestAnimationFrame 调用，重绘菜单也不会重复弹。
-        homeOnce();
+        
       }).catch(function () {});
     },
     ending: function (row, cancelAdvance, currentOpacity, register) {

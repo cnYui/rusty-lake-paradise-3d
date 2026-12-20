@@ -457,18 +457,10 @@ function makeJug(fill = 0) {
 }
 
 /** Brass skeleton key (≈13 cm) lying along +x in the XY plane, bit pointing up, origin at its centre. */
+import { wardKey } from './craft_items.js';
 function makeKey() {
   const root = group({ name: 'key' });
-  const gold = once('mat:keyGold', () => toon('#d8ab2c'));
-  const dark = once('mat:keyGoldDark', () => toon('#b88a1e'));
-  mesh(new THREE.TorusGeometry(0.0165, 0.0058, 10, 28), gold, { name: 'key_bow', x: -0.046, s: [1, 1.18, 1.3], parent: root });
-  mesh(new THREE.CylinderGeometry(0.0068, 0.0068, 0.012, 14).rotateZ(Math.PI / 2), dark, { x: -0.024, parent: root });
-  mesh(new THREE.CylinderGeometry(0.0046, 0.0046, 0.1, 12).rotateZ(Math.PI / 2), gold, { x: 0.02, parent: root });
-  mesh(new THREE.SphereGeometry(0.0055, 10, 8), gold, { x: 0.07, parent: root });
-  // bit: two prongs with a bar → reads as the old key silhouette
-  mesh(rbox(0.0075, 0.03, 0.006, 0.002), gold, { x: 0.063, y: 0.015, parent: root });
-  mesh(rbox(0.0075, 0.022, 0.006, 0.002), gold, { x: 0.047, y: 0.011, parent: root });
-  mesh(rbox(0.024, 0.0065, 0.006, 0.002), gold, { x: 0.055, y: 0.027, parent: root });
+  root.add(wardKey());
   return root;
 }
 

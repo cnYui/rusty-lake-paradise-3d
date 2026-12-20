@@ -276,8 +276,10 @@ function mesh(geo, mat, { name, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s, 
 const lathe = (pts, seg = 40) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg);
 
 /** 陶碗：灰米色，外侧两道浅线。fill: null | 'soup' | 'soup_key'（剩一点汤，汤里躺着钥匙）。 */
+import { flute, porcelain } from './craft_items.js';
 export function makeBowl({ fill = null } = {}) {
   const root = new THREE.Group();
+  root.add(porcelain(true));
   root.name = fill ? `bowl_${fill}` : 'bowl';
   const clay = once('mat:bowl', () => toon('#ffffff', { map: canvasTexture(256, 64, (g, w, h) => {
     g.fillStyle = '#cfc6b3'; g.fillRect(0, 0, w, h);
@@ -398,18 +400,7 @@ export function makeBelt() {
 export function makeFlute() {
   const root = new THREE.Group();
   root.name = 'frog_flute';
-  const green = once('mat:flute', () => toon('#ffffff', { map: canvasTexture(256, 64, (g, w, h) => {
-    g.fillStyle = '#9ccc2c'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#6f9a14'; g.fillRect(0, h * 0.72, w, h * 0.28);
-    g.fillStyle = '#c8e868'; g.fillRect(0, h * 0.18, w, h * 0.12);
-  }) }));
-  const body = lathe([[0, 0], [0.012, 0], [0.012, 0.02], [0.0135, 0.03], [0.0135, 0.15], [0.016, 0.16], [0.02, 0.19], [0.026, 0.205], [0.024, 0.21], [0, 0.21]], 24);
-  body.rotateZ(-PI / 2).translate(-0.105, 0, 0);
-  mesh(body, green, { name: 'flute_body', parent: root });
-  mesh(new THREE.BoxGeometry(0.03, 0.01, 0.022), green, { parent: root, x: -0.098, y: 0.004 });
-  const holeM = once('mat:fluteHole', () => toon('#1d2410', { outline: false }));
-  for (const x of [-0.03, -0.005, 0.02]) mesh(new THREE.CircleGeometry(0.0045, 12), holeM, { parent: root, x, y: 0, z: 0.0137 });
-  mesh(new THREE.CircleGeometry(0.0035, 10), holeM, { parent: root, x: -0.07, y: 0.004, z: 0.0137 });
+  root.add(flute());
   return root;
 }
 

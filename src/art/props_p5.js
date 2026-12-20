@@ -33,12 +33,11 @@ function makeCow() {
   return root;
 }
 
+import { pail, memoryWheel } from './craft_late.js';
 function makeBucket(full = false) {
   const root = group('p5_bucket');
-  add(root, new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.23, 0.4, 20, 1, true), toon('#aa8254', { side: THREE.DoubleSide })), 'bucket_body', [0, 0.2, 0]);
-  for (const y of [0.05, 0.32]) { const r = ring(root, 'bucket_band', 0.26, 0.02, '#5c5144', [0, y, 0]); r.rotation.x = PI / 2; }
-  const h = ring(root, 'bucket_handle', 0.25, 0.018, '#695a43', [0, 0.42, 0]); h.scale.y = 0.8;
-  if (full) cyl(root, 'bucket_milk', 0.25, 0.02, '#eee9d5', [0, 0.34, 0]); return root;
+  root.add(pail(full));
+  return root;
 }
 
 function makeBarrel() {
@@ -63,8 +62,9 @@ function latrine() {
   const door = group('latrine_door'); door.position.set(-0.75, 0, 0.05); r.add(door); box(door, 'latrine_leaf', [1.5, 2.3, 0.1], '#a3845a', [0.75, 1.15, 0]); add(door, label('♥', 0.2, 0.2), 'latrine_heart', [0.75, 1.6, 0.07]); r.setOpen = (on) => { door.rotation.y = on ? -1.5 : 0; }; return r;
 }
 function memoryDisk() {
-  const r = group('p5_memory_disk'); const disk = cyl(r, 'memory_disk', 0.48, 0.08, '#b39955', [0, 0, 0]); disk.rotation.x = PI / 2;
-  for (let i = 0; i < 9; i++) { const a = i * 2 * PI / 9; ball(r, 'disk_hole', 0.035, '#383225', [Math.cos(a) * 0.28, Math.sin(a) * 0.28, 0.07], [1, 1, 0.3]); } box(r, 'disk_cube_socket', [0.16, 0.16, 0.02], '#28271f', [0, 0, 0.06]); return r;
+  const r = group('p5_memory_disk');
+  r.add(memoryWheel());
+  return r;
 }
 function makeMemory() {
   const r = group('p5_memory'); box(r, 'memory_wall', [6, 3.6, 0.1], '#584b35', [0, 1.8, -1.8], flat('#584b35'));

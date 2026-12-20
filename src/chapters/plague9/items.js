@@ -4,6 +4,7 @@ import { POWDER_COLORS } from '../../art/props_p9.js';
 
 const powder = (id, zh, en) => ({ id, zh, en, model: 'p9_powder', opts: { color: POWDER_COLORS[id] }, icon: { rot: [0.35, 0.4, 0], scale: 1.15 } });
 const ITEM_DEFS = [
+  { id: 'crow_egg', zh: '乌鸦蛋', en: 'Crow egg', model: 'p10_egg' },
   { id: 'bark', zh: '树皮', en: 'Bark', model: 'p9_bark', icon: { rot: [0.3, 0.5, 0.2], scale: 1.05 } },
   { id: 'shell', zh: '贝壳', en: 'Shell', model: 'p9_shell', icon: { rot: [0.3, 0.6, 0], scale: 1.2 } },
   { id: 'blue_stone', zh: '青石', en: 'Blue stone', model: 'p9_blue_stone', icon: { rot: [0.3, 0.4, 0], scale: 1.3 } },

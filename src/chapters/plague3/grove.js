@@ -81,7 +81,14 @@ export async function setup(ctx) {
   });
 
   // ---- 割汁白桦：斧子割，罐子接满；拿走后树上挂出一个茧（成就“蝴蝶”）
-  ctx.hotspots.define({ id: 'p3_birch_zoom', views: ['p3_grove'], object: birch, cursor: 'zoom', goto: 'p3_birch' });
+  ctx.hotspots.define({ id: 'p3_birch_zoom', views: ['p3_grove'], object: birch, cursor: 'zoom', onClick: async () => {
+    if (ctx.flag('p3_cocoon') === 'waiting') {
+      const visits = (ctx.flag('p3_birch_returns') || 0) + 1;
+      ctx.setFlag('p3_birch_returns', visits);
+      if (visits >= 2) { ctx.setFlag('p3_cocoon', 'hanging'); await birch.showCocoon(true); }
+    }
+    await ctx.go('p3_birch');
+  } });
   ctx.hotspots.define({
     id: 'p3_birch_tap', views: ['p3_birch'], object: birch.getObjectByName('tap_hit'), cursor: 'use', when: () => !ctx.flag('p3_birch_tapped'),
     onItem: {
@@ -98,8 +105,8 @@ export async function setup(ctx) {
     when: () => !!ctx.flag('p3_birch_tapped') && !ctx.flag('p3_sap_taken'),
     onClick: async () => {
       if (!(await giveItem(ctx, 'p3_sap', birch.getObjectByName('tap_jug_hit')))) return;
-      ctx.setFlag('p3_sap_taken'); ctx.setFlag('p3_cocoon', 'hanging');
-      await birch.takeJug(); await birch.showCocoon(true);
+      ctx.setFlag('p3_sap_taken'); ctx.setFlag('p3_cocoon', 'waiting');
+      await birch.takeJug();
     },
   });
   ctx.hotspots.define({
@@ -131,6 +138,7 @@ export async function setup(ctx) {
     await david.vanish();
     larva.visible = true;
     await larva.setState({ gnats: 1 });
+    ctx.achieve('spitting_larva', { anchor: larva });
     ctx.sfx('stinger');
     await ctx.wait(500);
     await ctx.go('p3_david', { teleport: true });    // 换成框幼虫的机位
@@ -175,7 +183,6 @@ export async function setup(ctx) {
     onClick: () => ctx.cutscene(async () => {
       ctx.setFlag('p3_larva_spat'); ctx.sfx('vomit');
       await larva.spit();
-      ctx.achieve('spitting_larva', { anchor: larva });
     }),
   });
   ctx.hotspots.define({
@@ -261,7 +268,7 @@ export function sync(ctx) {
   const { table, david, larva, shrine, bush, birch, frame, family } = S;
   bush.setState({ picked: !!ctx.flag('p3_berries_taken') });
   const tapped = !!ctx.flag('p3_birch_tapped'), taken = !!ctx.flag('p3_sap_taken');
-  birch.setState({ tapped, filled: tapped, jugTaken: taken, cocoon: taken ? (ctx.flag('p3_cocoon') || 'hanging') : 'none' });
+  birch.setState({ tapped, filled: tapped, jugTaken: taken, cocoon: taken && ctx.flag('p3_cocoon') !== 'waiting' ? (ctx.flag('p3_cocoon') || 'hanging') : 'none' });
   table.setState(tableOf(ctx));
   const covered = !!ctx.flag('p3_david_covered');
   david.setState({ covered, gone: covered });
@@ -280,7 +287,7 @@ export function sync(ctx) {
 // 白桦林里的主线（顺序在 index.js 里排）
 export const berryWalkthrough = [{ click: 'p3_berry_zoom' }, { expectView: 'p3_berries' }, { click: 'p3_berry_pick' }, { expectItem: 'p3_berries' }, { back: true }];
 export const sapWalkthrough = [
-  { click: 'p3_birch_zoom' }, { expectView: 'p3_birch' }, { use: 'p3_axe', on: 'p3_birch_tap' }, { click: 'p3_jug' }, { expectItem: 'p3_sap' }, { click: 'p3_cocoon' }, { back: true },
+  { click: 'p3_birch_zoom' }, { expectView: 'p3_birch' }, { use: 'p3_axe', on: 'p3_birch_tap' }, { click: 'p3_jug' }, { expectItem: 'p3_sap' }, { back: true }, { click: 'p3_birch_zoom' }, { back: true }, { click: 'p3_birch_zoom' }, { click: 'p3_cocoon' }, { back: true },
 ];
 export const davidWalkthrough = [
   { click: 'p3_david_zoom' }, { expectView: 'p3_david' }, { click: 'p3_david' },

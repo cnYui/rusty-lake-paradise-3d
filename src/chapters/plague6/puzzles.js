@@ -19,9 +19,7 @@ function pickup(ctx, id, views, object, item, flag, when = () => true, after = n
 }
 
 // 四瓶体液都拿到过就发成就（血液来自医生还回来，或者开门前接的那一瓶都算）
-function checkHumors(ctx) {
-  if (ctx.flag('blood_returned') && ctx.flag('tears_made') && ctx.flag('snot_made') && ctx.flag('saliva_made')) ctx.achieve('p6_four_humors');
-}
+
 
 function setupGate(ctx) {
   pickup(ctx, 'p6_bottle', ['p6_gate'], W.bottle, 'empty_bottle', 'gate_bottle_taken');
@@ -79,7 +77,7 @@ function setupDoctor(ctx) {
       plague_staff: () => ctx.cutscene(async () => {
         ctx.take('plague_staff'); ctx.setFlag('staff_given'); refresh(ctx);
         await ctx.say(T.doctorThanks);
-        if (await ctx.give('blood', { from: W.doctor })) { ctx.setFlag('blood_returned'); checkHumors(ctx); }
+        if (await ctx.give('blood', { from: W.doctor })) { ctx.setFlag('blood_returned'); }
       }),
       blood: show('blood'), tears: show('tears'), snot: show('snot'), saliva: show('saliva'),
       sick_heart: () => { ctx.state.select(null); return ctx.say(T.doctorHeart); },
@@ -109,15 +107,22 @@ function setupRoom(ctx) {
       ctx.take(ingredient);
       ctx.setFlag('p6_bottles_left', left - 1);
       if (left - 1 <= 0) ctx.take('bottles');
-      ctx.setFlag(`${humor}_made`); ctx.sfx('pour'); refresh(ctx);
+      if (humor === 'tears') ctx.setFlag('tears_made');
+      else if (humor === 'snot') ctx.setFlag('snot_made');
+      else if (humor === 'saliva') ctx.setFlag('saliva_made');
+      ctx.sfx('pour'); refresh(ctx);
       await ctx.say(T.grandmaGave[humor]);
       await ctx.give(humor, { from: W.grandma });
-      checkHumors(ctx);
     });
   };
   define(ctx, 'p6_grandma', ['p6_grandma'], W.grandmaRig.parts.body, {
     cursor: 'talk', onClick: () => ctx.say(ctx.flag('chest_sewn') ? T.grandmaAfter : T.grandma),
-    onItem: { onion: give('onion'), pepper: give('pepper'), mushroom: give('mushroom') },
+    onItem: {
+      blood: () => {
+        ctx.state.select(null);
+        ctx.sfx('bubble'); ctx.achieve('p6_nose');
+      },
+      onion: give('onion'), pepper: give('pepper'), mushroom: give('mushroom') },
   });
 }
 
@@ -162,7 +167,7 @@ function setupChest(ctx) {
       const next = popBoil(ctx.flag('boils_popped') || [], i);
       if (!next) { ctx.setFlag('boils_popped', []); ctx.sfx('wrong'); refresh(ctx); return ctx.say(T.boilsWrong); }
       ctx.setFlag('boils_popped', next); ctx.sfx('squish');
-      if (boilsSolved(next)) { ctx.setFlag('boils_done'); ctx.achieve('p6_lanced'); ctx.say(T.boilsDone); }
+      if (boilsSolved(next)) { ctx.setFlag('boils_done'); ctx.say(T.boilsDone); }
       refresh(ctx);
     },
   }));
@@ -182,12 +187,11 @@ function setupChest(ctx) {
       },
       clock_heart: () => {
         if (!ctx.flag('heart_taken')) { ctx.state.select(null); return ctx.say(T.needHeartOut); }
-        ctx.take('clock_heart'); ctx.setFlag('clock_heart_placed'); ctx.sfx('screw'); refresh(ctx); return ctx.say(T.heartPlaced);
+        ctx.take('clock_heart'); ctx.setFlag('clock_heart_placed'); ctx.achieve('p6_clockwork'); ctx.sfx('screw'); refresh(ctx); return ctx.say(T.heartPlaced);
       },
       needle_thread: () => ctx.cutscene(async () => {
         if (!ctx.flag('clock_heart_placed')) { ctx.state.select(null); return ctx.say(T.chestEmpty); }
         ctx.take('needle_thread'); ctx.setFlag('chest_sewn'); ctx.sfx('nail'); refresh(ctx);
-        ctx.achieve('p6_clockwork');
         await ctx.say(T.sewn);
         W.patientRig.play('talk');
         try { await ctx.say(T.boar); await ctx.say(T.boar); }
@@ -315,16 +319,16 @@ function dialClicks() {
 }
 
 export const walkthrough = [
-  { click: 'p6_overview_island' }, { click: 'p6_bottle' }, { use: 'empty_bottle', on: 'p6_skull' },
+  { click: 'p6_overview_island' }, { click: 'p6_hatch' }, { click: 'p6_mask' }, { click: 'p6_bottle' }, { use: 'empty_bottle', on: 'p6_skull' },
   { click: 'p6_gate_knock' }, { use: 'blood', on: 'p6_gate_hand' }, { expectFlag: 'gate_open' },
   { go: 'p6_forest' }, { click: 'p6_knife' }, { click: 'p6_mushroom' }, { click: 'p6_onion' }, { click: 'p6_well' },
   { go: 'p6_temple' }, { click: 'p6_temple_entry' }, { click: 'p6_staff' }, { back: true },
-  { go: 'p6_grove' }, { click: 'p6_doctor_zoom' }, { use: 'plague_staff', on: 'p6_doctor' }, { expectItem: 'blood' }, { back: true },
+  { go: 'p6_grove' }, { click: 'p6_doctor_zoom' }, { click: 'p6_leaf' }, { click: 'p6_mark' }, { use: 'plague_staff', on: 'p6_doctor' }, { expectItem: 'blood' }, { back: true },
   { go: 'p6_house' }, { click: 'p6_house_entry' }, { click: 'p6_desk_zoom' }, { click: 'p6_desk_box' }, { click: 'p6_needle' }, { click: 'p6_pepper' }, { back: true },
   { click: 'p6_cabinet_zoom' }, { use: 'key', on: 'p6_cabinet' }, { click: 'p6_bottles' }, { back: true },
   { click: 'p6_patient' }, ...BOIL_SOLUTION.map((i) => ({ click: `p6_boil_${i}` })), { expectFlag: 'boils_done' },
-  { use: 'knife', on: 'p6_cross' }, { click: 'p6_heart' }, { back: true },
-  { click: 'p6_grandma_zoom' }, { use: 'onion', on: 'p6_grandma' }, { use: 'pepper', on: 'p6_grandma' }, { use: 'mushroom', on: 'p6_grandma' },
+  { use: 'knife', on: 'p6_cross' }, { click: 'p6_heart' }, { repeat: 4, step: { click: 'p6_spot' } }, { back: true },
+  { click: 'p6_grandma_zoom' }, { use: 'blood', on: 'p6_grandma' }, { use: 'onion', on: 'p6_grandma' }, { use: 'pepper', on: 'p6_grandma' }, { use: 'mushroom', on: 'p6_grandma' },
   { expectItem: ['tears', 'snot', 'saliva', 'blood'] }, { back: true },
   { click: 'p6_flask_zoom' }, { click: 'p6_book' }, ...CURE.map((h) => ({ use: h, on: 'p6_flask' })), { expectFlag: 'medicine_made' }, { click: 'p6_flask' }, { back: true },
   { click: 'p6_patient' }, { use: 'medicine', on: 'p6_chest_body' }, { click: 'p6_patient_face' }, ...teethClicks(), { expectFlag: 'teeth_done' }, { back: true },

@@ -23,7 +23,11 @@ export async function setup(ctx) {
   closeup(ctx,'lily_pads',lily,'beach_right',{target:[1.375,0,1.1],eye:[1.375,3.8,1.13],fov:52});
   ctx.hotspots.define({id:'david',views:['beach_left','david'],object:david.root,cursor:'talk',onClick:async()=>{
     if(ctx.state.view!=='david')return ctx.go('david');if(!ctx.flag('david_belt')){ctx.sfx('frog_croak');await david.eatFrog();}else if(!ctx.flag('david_frog_taken'))return ctx.go('david_rock');
-  },onItem:{belt:()=>ctx.cutscene(async()=>{if(ctx.flag('david_belt'))return;ctx.take('belt');ctx.setFlag('david_belt');await david.setBelt(true);looseFrog.visible=true;await ctx.go('david_rock');})}});
+  },onItem:{frog_flute:()=>{
+    ctx.state.select(null);
+    if (!ctx.flag('david_frog_taken')) return ctx.sfx('wrong');
+    ctx.sfx('mandolin'); ctx.achieve('p2_strings');
+  },belt:()=>ctx.cutscene(async()=>{if(ctx.flag('david_belt'))return;ctx.take('belt');ctx.setFlag('david_belt');await david.setBelt(true);looseFrog.visible=true;await ctx.go('david_rock');})}});
   ctx.hotspots.define({id:'david_frog',views:['beach_left','david_rock'],object:looseFrog,cursor:'grab',when:()=>ctx.flag('david_belt')&&!ctx.flag('david_frog_taken'),onClick:async()=>{ctx.setFlag('david_frog_taken');looseFrog.visible=false;await ctx.give('frog',{from:looseFrog});}});
   ctx.hotspots.define({id:'lily_board',views:['beach_right'],object:lily,cursor:'zoom',when:()=>!ctx.flag('lily_done'),goto:'lily_pads'});
   for(let c=0;c<6;c++)for(let r=0;r<5;r++){
@@ -35,7 +39,7 @@ export async function setup(ctx) {
       ctx.sfx('frog_hop');await lily.jumpTo(to);
       if(next.kind==='fail'||next.stuck){ctx.sfx('lily_splash');await lily.fail();ctx.setFlag('lily_progress',null);restoreLily(ctx);return;}
       if(next.kind==='win'){
-        if(p.level===5){ctx.setFlag('lily_done');await lily.win();await ctx.give('frog',{from:lily.frog});return;}
+        if(p.level===5){ctx.setFlag('lily_done');ctx.achieve('the_first_frog');await lily.win();await ctx.give('frog',{from:lily.frog});return;}
         ctx.setFlag('lily_level',p.level+1);ctx.setFlag('lily_progress',null);await lily.setLevel(LILY_LEVELS[p.level]);
       }else ctx.setFlag('lily_progress',{level:p.level,from:to,left:next.padsLeft});
       const n=readLily(ctx);lily.setHighlight(lilyTargets(n.def,n.left,n.from));

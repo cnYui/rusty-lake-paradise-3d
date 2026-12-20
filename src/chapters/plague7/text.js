@@ -51,7 +51,9 @@ export const T = {
 };
 
 export const ACHIEVEMENTS = {
-  p7_three_diamonds: { zh: '三颗钻石', en: 'Three Diamonds' },
+  p7_deep: { zh: '冰下鱼影', en: 'Under the Ice' },
   p7_ice_cream: { zh: '双球冰淇淋', en: 'Two Scoops' },
-  p7_snowman: { zh: '雪人', en: 'Snowman' },
+  p7_hand: { zh: '井中伸手', en: 'Beyond the Frost' },
+  p7_thaw: { zh: '雪人藏着谁', en: 'Snowbound' },
+  p7_sign: { zh: '第七个符号', en: 'Seventh Mark' },
 };

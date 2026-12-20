@@ -559,15 +559,10 @@ function makeHook() {
 }
 
 /** Wooden spool wound with black line plus a curly loose end (used for `line` and the box's `box_line`). */
+import { spool } from './craft_items.js';
 function buildSpool() {
   const g = group('spool');
-  const fl = [];
-  for (const x of [-0.031, 0.031]) fl.push(xf(new THREE.CylinderGeometry(0.03, 0.03, 0.009, 22), [x, 0, 0], [0, 0, PI / 2]));
-  fl.push(xf(new THREE.CylinderGeometry(0.008, 0.008, 0.074, 10), [0, 0, 0], [0, 0, PI / 2]));
-  g.add(mesh(merge(fl), M('m:spoolWood', () => toon(C.spoolWood)), 'spool_wood'));
-  const lineTex = M('tex:wound', () => stripes('#1b1a19', '#6b6862', { w: 16, h: 64, n: 7, lw: 2, vertical: false, alpha: 0.9 }));
-  const wound = xf(new THREE.CylinderGeometry(0.0225, 0.0225, 0.053, 22, 1, true), [0, 0, 0], [0, 0, PI / 2]);
-  g.add(mesh(wound, M('m:wound', () => toon('#ffffff', { map: lineTex })), 'spool_line'));
+  g.add(spool());
   // loose end: leaves the windings at the top and curls into loops on the left
   const pts = [[0.004, 0.0225, 0.004], [-0.012, 0.03, 0.006], [-0.03, 0.036, 0.008]];
   for (let i = 0; i <= 40; i++) {

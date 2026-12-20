@@ -105,7 +105,7 @@ function checkFlag(spec) {
 export function installDebug({ engine: eng, startChapter, getChapter }) {
   engine = eng;
 
-  async function runWithAutoClose(promise, entry, timeoutMs) {
+  async function runWithAutoClose(promise, entry, timeoutMs, imagePoint) {
     let done = false, result, error = null;
     promise.then((r) => { done = true; result = r; }, (e) => { done = true; error = e; });
     const t0 = performance.now();
@@ -116,7 +116,12 @@ export function installDebug({ engine: eng, startChapter, getChapter }) {
         if (++docFrames > 3) { entry.closedDoc = (entry.closedDoc || 0) + 1; ui.closeDoc(); docFrames = 0; }
       } else docFrames = 0;
       if (ui.imageOpen) {
-        if (++lbFrames > 3) { entry.closedImage = (entry.closedImage || 0) + 1; ui.closeImage(); lbFrames = 0; }
+        if (++lbFrames > 3) { entry.closedImage = (entry.closedImage || 0) + 1; const img = document.querySelector('.lightbox .lb-img');
+          if (imagePoint && img) {
+            const rect = img.getBoundingClientRect();
+            img.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: rect.left + rect.width * imagePoint[0], clientY: rect.top + rect.height * imagePoint[1] }));
+          }
+          ui.closeImage(); lbFrames = 0; }
       } else lbFrames = 0;
       if (ui.inspectOpen && !entry.inspect) {
         if (++inspFrames > 3) { ui.closeInspect(); inspFrames = 0; }
@@ -259,7 +264,7 @@ export function installDebug({ engine: eng, startChapter, getChapter }) {
           try {
             await idle();
             entry.from = state.view;
-            await runWithAutoClose(runStep(step, entry), entry, stepTimeout);
+            await runWithAutoClose(runStep(step, entry), entry, stepTimeout, step.imagePoint);
             await idle();
             if (stepDelay) await wait(stepDelay);
             if (errors.length > errCount) {

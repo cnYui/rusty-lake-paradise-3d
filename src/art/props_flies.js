@@ -37,22 +37,18 @@ function buildHeart(kind = 'rabbit') {
 }
 
 // 绿色宝石：切面分明的菱形，嵌在猫头鹰胸口和石门上。
+import { chamberstick, jewel } from './craft_late.js';
 export function makeGem() {
-  const root = group('p4_gem');
-  const stone = mesh(root, new THREE.OctahedronGeometry(0.13, 0), toon('#9fcb86', { emissive: '#20431a' }), [0, 0.14, 0]);
-  stone.scale.set(1, 1.3, 0.8);
-  const ring = mesh(root, new THREE.TorusGeometry(0.115, 0.014, 8, 24), toon('#7a6c49'), [0, 0.14, -0.02]);
-  root.update = (dt, t) => { stone.rotation.y = Math.sin(t * 0.8) * 0.35; }; return root;
+  const root=group('p4_gem'),stone=jewel(true);
+  root.add(stone);
+  root.update=(dt,t)=>{stone.rotation.y=Math.sin(t*.8)*.35;};
+  return root;
 }
 
-// 蜡烛：黄铜小碟带环形把手，蜡身有一滴蜡泪，火苗轻轻晃。
+// 黄铜烛台的火焰沿用原本的动态效果。
 export function makeCandle() {
-  const root = group('p4_candle'), brass = toon('#a89358'), wax = toon('#e8dfba');
-  const dish = mesh(root, new THREE.CylinderGeometry(0.115, 0.095, 0.03, 24), brass, [0, 0.015, 0]);
-  const handle = mesh(root, new THREE.TorusGeometry(0.05, 0.012, 8, 16), brass, [0.17, 0.02, 0]); handle.rotation.x = Math.PI / 2;
-  mesh(root, new THREE.CylinderGeometry(0.038, 0.042, 0.2, 18), wax, [0, 0.13, 0]);
-  ball(root, [0.034, 0.17, 0.01], [0.012, 0.045, 0.012], wax);
-  bar(root, [0, 0.23, 0], [0, 0.255, 0], 0.004, toon(ink));
+  const root=group('p4_candle');
+  root.add(chamberstick());
   const flame = ball(root, [0, 0.29, 0], [0.024, 0.06, 0.02], unlit('#f0c27a'));
   const core = ball(root, [0, 0.282, 0.012], [0.012, 0.035, 0.008], unlit('#fff0c8'));
   root.update = (dt, t) => { flame.scale.y = 0.056 + Math.sin(t * 9) * 0.007; flame.scale.x = 0.022 + Math.sin(t * 7.3) * 0.003; core.scale.y = flame.scale.y * 0.6; };

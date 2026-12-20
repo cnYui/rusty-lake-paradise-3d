@@ -2,9 +2,8 @@
 // bubbles, nav arrows, inventory strip, fades / flashes / film flicker, chalk achievement toasts,
 // letter reader, item inspector, title menu, settings and ending card.
 //
-// 物品栏在电脑上只用键盘操作（鼠标留给点击场景和转动视角）：数字键 1–9、0 和 -、= 对应 12 个槽位（超过 6 件时展开第二列），
-// 按一次选中、再按同一个键取消、快速连按两次查看；已选中一件时按另一个数字键 = 两件合成。
-// 触屏上直接点槽位，规则相同（点一下选中、再点取消、点另一件合成、快速点两下查看）。
+// 鼠标左键、触屏和键盘共用选中、取消、合成与快速双击查看逻辑。
+// 数字键 1–9、0 和 -、= 对应 12 个槽位（超过 6 件时展开第二列）。
 //
 // Layout: #stage is a 16:9 box (80em × 45em, 1em = stage width / 80 = 16 px at 1280×720).
 // The game viewport (canvas + .vp overlay) is 66.5625em × 45em; it sits at left 2.5em when the
@@ -17,6 +16,7 @@ import { ctx } from './context.js';
 import { views } from './views.js';
 import { animate, Ease } from './tween.js';
 import { chapterStatus, requiredChapter, resumeChapter, liveSave } from './progress.js';
+import { marks } from '../chapters/secrets.js';
 import { isLeyuan } from './leyuan.js';
 
 let engine = null;
@@ -375,7 +375,9 @@ async function pumpBand() {
     const it = band.queue.shift();
     band.current = it;
     showBand(it.text, it.kind);
+    if (it.kind === 'line') audio.voice(it.text);
     await gameWait(it.ms, () => it.cancelled);
+    if (it.kind === 'line') audio.stopVoice();
     it.resolve();
   }
   band.current = null;
@@ -532,7 +534,7 @@ const _lbV = new THREE.Vector3();
 let arrowCb = null;
 let selIndex = -1;
 const pending = new Set();
-let lastKey = { i: -1, t: 0 };   // 上一次按的物品栏数字键（判断连按两次）
+let lastKey = { i: -1, t: 0 };   // 上一次操作的槽位（所有输入共用）
 let combining = false;
 let fadeValue = 0;
 
@@ -677,8 +679,10 @@ export const ui = {
       img.alt = '';
       img.draggable = false;
       h('div', 'key', s, SLOT_KEYS[i] || ''); // 对应的按键
-      // 只响应手指 / 触控笔；电脑上鼠标不操作物品栏（槽位在非触屏界面下也不接收指针）
-      s.addEventListener('pointerup', (ev) => { if (ev.pointerType !== 'mouse') this._slotPress(i); });
+      // 只接收主按键；不再额外监听 click，避免触屏一次点按算两次。
+      s.addEventListener('pointerup', (ev) => {
+        if (ev.button === 0 && ev.isPrimary !== false) this._slotPress(i);
+      });
       el.slots.push(s);
     }
     // 全屏按钮（只在触屏界面、且浏览器支持全屏时显示）
@@ -707,7 +711,7 @@ export const ui = {
     state.on('inventory', () => this.renderInventory());
     state.on('select', () => this.renderInventory());
     state.on('view', () => this.clearThoughts());
-    state.on('reset', () => { selIndex = -1; pending.clear(); });
+    state.on('reset', () => { lastKey.i = -1; selIndex = -1; pending.clear(); });
     this.renderInventory();
     this.showInventory(false);
   },
@@ -719,23 +723,33 @@ export const ui = {
     const k = ev.key;
     const plain = !ev.ctrlKey && !ev.metaKey && !ev.altKey; // 不拦截 Ctrl+1 切标签页之类的浏览器快捷键
     const closeKey = plain && (k === 'Escape' || k === 'ArrowDown' || ev.code === 'KeyS');
-    if (doc.open) {
-      if (closeKey) { ev.preventDefault(); this.closeDoc(); }
-      return;
-    }
-    if (insp.open) {
-      if (closeKey) { ev.preventDefault(); this.closeInspect(); }
-      return;
-    }
-    if (lb.open) {
-      if (closeKey) { ev.preventDefault(); this.closeImage(); }
-      return;
-    }
+    if (!plain) return;
+    // 按实际遮挡顺序，只处理最上层。没有明确取消操作的等待框、确认框不代点任何按钮。
     if (el.modal.classList.contains('show')) {
-      if (k === 'Escape') { ev.preventDefault(); (el.modal.querySelector('.btn.esc') || el.modal.querySelector('.btn'))?.click(); }
+      if (k === 'Escape') {
+        ev.preventDefault();
+        el.modal.querySelector('.btn.esc')?.click();
+      }
       return;
     }
-    if (this.menu.visible || !plain) return;
+    if (this.menu.visible) {
+      if (k === 'Escape') {
+        ev.preventDefault();
+        const panels = el.menu.querySelectorAll('.menu-panel');
+        panels[panels.length - 1]?.remove();
+      }
+      return;
+    }
+    if (el.ending.classList.contains('show')) return;
+    if (lb.open || insp.open || doc.open) {
+      if (closeKey) {
+        ev.preventDefault();
+        if (lb.open) this.closeImage();
+        else if (insp.open) this.closeInspect();
+        else this.closeDoc();
+      }
+      return;
+    }
     const slot = slotKey(ev);
     if (slot >= 0) {
       ev.preventDefault();
@@ -748,20 +762,22 @@ export const ui = {
     }
   },
 
-  /** 操作第 i 个槽位（数字键或手指点槽位）：选中 / 取消 / 合成 / 连按两次查看。 */
+  /** 操作第 i 个槽位（数字键、鼠标左键或触屏）：选中 / 取消 / 合成 / 连按两次查看。 */
   _slotPress(i) {
     audio.unlock();
-    if (this.locked || this.modalOpen || combining) return;
+    if (this.locked || this.modalOpen || combining || !el.stage.classList.contains('inv-on')) return;
     const id = state.inventory[i];
     const sel = state.selected;
     const now = performance.now();
-    const quick = lastKey.i === i && now - lastKey.t < 350;
-    lastKey = { i, t: now };
+    const quick = lastKey.i === i && lastKey.id === id && now - lastKey.t < 350;
+    lastKey = { i, id, t: now };
     // 空槽：只取消当前选择
     if (!id) { if (sel) state.select(null); return; }
     if (!sel) {
       selIndex = i;
       state.select(id);
+      // 已选中时，双击的第一下可能刚好取消了选择。
+      if (quick) { lastKey.i = -1; this.inspect(id); return; }
       audio.sfx('click');
       return;
     }
@@ -773,6 +789,7 @@ export const ui = {
       return;
     }
     // 已选中另一件物品：把两件物品合成（配方不对时两个槽位一起抖动）
+    lastKey.i = -1;
     combining = true;
     items.combine(sel, id)
       .then((ok) => { if (!ok) this.shakeSlot(i); })
@@ -780,6 +797,7 @@ export const ui = {
   },
 
   showInventory(on = true) {
+    if (!on) lastKey.i = -1;
     el.stage.classList.toggle('inv-on', !!on);
   },
 
@@ -1124,7 +1142,7 @@ export const ui = {
 
   // --------------------------------------------------------------------- letter reader
   /** Letter reader. pages: [{ html | lines: [...], translations?: [zh lines] }]. Click a line to
-   *  see its translation in the band; ▼ closes. Resolves when closed. */
+   *  点击文字在顶栏翻译；左上角返回，关闭后结束等待。 */
   doc({ pages = [], hint = '点击文字来翻译', envelope = true } = {}) {
     if (doc.open) this.closeDoc();
     return new Promise((resolve) => {
@@ -1145,6 +1163,7 @@ export const ui = {
       const prev = h('button', 'arrow arrow-left show', nav); h('i', '', prev);
       const next = h('button', 'arrow arrow-right show', nav); h('i', '', next);
       const close = h('button', 'arrow arrow-down show', nav); h('i', '', close);
+      close.setAttribute('aria-label', '返回');
       const render = () => {
         const pg = doc.pages[doc.page];
         body.innerHTML = '';
@@ -1173,7 +1192,7 @@ export const ui = {
       render();
       audio.sfx('page');
       this.setArrows(null);
-      requestAnimationFrame(() => el.doc.classList.add('show'));
+      requestAnimationFrame(() => { if (doc.open) el.doc.classList.add('show'); });
       if (hint) this.hint(hint, { ms: 3200 });
     });
   },
@@ -1204,6 +1223,7 @@ export const ui = {
       h('div', 'insp-name', el.inspector, items.name(itemId));
       const nav = h('div', 'doc-nav', el.inspector);
       const close = h('button', 'arrow arrow-down show', nav); h('i', '', close);
+      close.setAttribute('aria-label', '返回');
       close.addEventListener('click', () => this.closeInspect());
       const ok = items.openInspector(itemId, holder);
       if (!ok) {
@@ -1232,7 +1252,7 @@ export const ui = {
       });
       this.setArrows(null);
       el.stage.classList.add('insp-on');
-      requestAnimationFrame(() => el.inspector.classList.add('show'));
+      requestAnimationFrame(() => { if (insp.open) el.inspector.classList.add('show'); });
     });
   },
 
@@ -1265,7 +1285,7 @@ export const ui = {
   // ---------------------------------------------------------------------- 全屏放大查看
   /**
    * 全屏放大查看一张图（墙上的画等）。src：canvas；opts.from：场景里的 Object3D，图片从它在屏幕上的
-   * 位置放大到画面中央；opts.title：图下方的说明。点任意处、▼ 或 Esc / S / ↓ 关闭，关闭时 resolve。
+   * 位置放大到画面中央；opts.title：图下方的说明。点任意处、左上角返回或 Esc / S / ↓ 关闭，关闭时 resolve。
    */
   viewImage(src, { title = '', from = null } = {}) {
     if (lb.open) this.closeImage();
@@ -1289,6 +1309,7 @@ export const ui = {
       }
       const nav = h('div', 'doc-nav', box);
       const close = h('button', 'arrow arrow-down show', nav); h('i', '', close);
+      close.setAttribute('aria-label', '返回');
       // 起点：画在屏幕上的范围（投影包围盒的 8 个角）
       lb.start = '';
       if (from && from.isObject3D) {
@@ -1311,6 +1332,7 @@ export const ui = {
       this.setArrows(null);
       audio.sfx('page');
       requestAnimationFrame(() => {
+        if (!lb.open) return;
         box.classList.add('show');
         requestAnimationFrame(() => { frame.style.transform = 'none'; frame.style.opacity = '1'; });
       });
@@ -1328,6 +1350,7 @@ export const ui = {
     }
     box.classList.remove('show');
     box.onclick = null;
+    box.querySelector('.doc-nav')?.remove(); // 退场动画不能挡住下一层的返回按钮
     setTimeout(() => { if (!lb.open) box.innerHTML = ''; }, 380); // purely visual removal (not game timing)
     const r = lb.resolve;
     lb.resolve = null;
@@ -1337,7 +1360,8 @@ export const ui = {
 
   // ------------------------------------------------------------------------- settings
   openSettings() {
-    if (this.menu.visible || el.modal.classList.contains('show')) return;
+    if (this.menu.visible || el.ending.classList.contains('show') || el.modal.classList.contains('show')) return;
+    lastKey.i = -1;
     modalCount++;
     el.modal.innerHTML = '';
     const p = h('div', 'panel', el.modal);
@@ -1345,10 +1369,10 @@ export const ui = {
     volumeRow(p);
     const row = h('div', 'btn-row', p);
     const saveBtn = h('button', 'btn', row, '保存进度');
-    const resume = h('button', 'btn', row, '继续游戏');
+    const resume = h('button', 'btn esc', row, '继续游戏');
     const toMenu = h('button', 'btn', row, '返回主菜单');
     // 游戏本来就会在每次变化后自动存档；这个按钮让玩家能手动存一次并看到结果（时间取存档里记下的 savedAt）
-    const last = state.peekSave(state.chapter);
+    const last = state.peekSave?.(state.chapter);
     const note = h('p', 'set-note', p, last && last.savedAt ? `上次保存：${fmtTime(last.savedAt)}（进度会自动保存）` : '进度会自动保存，也可以点“保存进度”立刻存一次。');
     const close = () => { el.modal.classList.remove('show'); el.modal.innerHTML = ''; modalCount = Math.max(0, modalCount - 1); views.refreshArrows(); };
     saveBtn.type = 'button';
@@ -1359,16 +1383,15 @@ export const ui = {
       let msg;
       if (this.locked) {
         msg = '正在播放过场，结束后会自动保存。'; // 半截状态不存（和自动存档一样）
-      } else if (state.save() && state.storageOk()) {
-        title = '已保存';
-        msg = `已保存：${fmtTime(Date.now())}`;
       } else {
-        title = '无法保存';
-        msg = '当前环境无法保存进度，关掉后会从头开始。';
+        let saved = false;
+        try { saved = state.save() && state.storageOk(); } catch { /* 存储被禁用时也能回到暂停面板 */ }
+        title = saved ? '已保存' : '无法保存';
+        msg = saved ? `已保存：${fmtTime(Date.now())}` : '当前环境无法保存进度，关掉后会从头开始。';
       }
       note.textContent = msg; // 旧行为：底部 note 也写一份，方便测试和回看
       close();
-      await this.dialog({ title, lines: [msg], buttons: [{ label: '知道了', value: true }] });
+      await this.dialog({ title, lines: [msg], buttons: [{ label: '知道了', value: null, esc: true }] });
       this.openSettings(); // 包括 dialog 意外返回 null 的情况：不能让玩家停在没面板的状态
     });
     resume.addEventListener('click', close);
@@ -1379,7 +1402,7 @@ export const ui = {
 
   /**
    * 通用应用内对话框（和暂停面板同款）：标题、几行文字、一排按钮；返回的 Promise 在点了按钮时给出该按钮的 value。
-   * buttons 为空时没有按钮（“广告加载中”这类等待框），由返回的 promise.close(value) 关闭；Esc 点 esc 为真的按钮，没有就点第一个。
+   * buttons 为空时没有按钮（“广告加载中”这类等待框），由返回的 promise.close(value) 关闭；Esc 只响应显式标为 esc 的取消或关闭按钮。
    * 同一时间只开一个：已有浮层时直接给 null。
    */
   dialog({ title = '', lines = [], buttons = [{ label: '知道了', value: true }] } = {}) {
@@ -1571,8 +1594,10 @@ export const ui = {
       play.innerHTML = '<svg viewBox="0 0 100 100"><path d="M6 7 L93 5 L95 94 L5 95 Z" fill="none" stroke="#111" stroke-width="5" stroke-linejoin="round"/><path d="M37 29 L70 50 L37 72 Z" fill="#111"/></svg>';
       const links = h('div', 'menu-links', m);
       // ▶：最近玩的那一章（没打完）→ 第一个已开放、没通关的章节（通关第一灾后就是第二灾）→ 从头重玩
-      const first = chapters.find((c) => chapterStatus(c, chapters) === 'open') || chapters[0];
-      const resume = resumeChapter(chapters);
+      const first = chapters.find((c) => chapterStatus(c, chapters) === 'open');
+      const candidate = resumeChapter(chapters);
+      const resume = candidate && chapterStatus(candidate, chapters) === 'open' ? candidate : null;
+      play.disabled = !first;
       const resumeSave = resume ? liveSave(resume) : null;
       let statusMsg = '';
       if (!state.storageOk()) statusMsg = '这里不能保存进度，关掉后会从头开始';
@@ -1596,20 +1621,17 @@ export const ui = {
           if (st !== 'open') {
             audio.sfx('wrong');
             card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
-            status.textContent = st === 'locked' && need ? `${c.label.zh} · ${c.title.zh} —— 通关${need.label.zh}后解锁` : `${c.label.zh} · ${c.title.zh} —— 敬请期待`;
-            // 锁卡不只有音效和抖一下：再弹一个菜单面板写清楚原因。先收掉旧面板，避免连点几张锁卡叠成两层。
+            const gated = st === 'locked';
+            const reason = gated
+              ? (need ? `通关${need.label.zh}后解锁` : '暂未解锁')
+              : '还在制作中，敬请期待';
+            status.textContent = `${c.label.zh} · ${c.title.zh} —— ${reason}`;
+            // 锁卡原因只占一层，连续触发也不叠加。
             m.querySelectorAll('.menu-panel').forEach((old) => old.remove());
-            if (st === 'locked') {
-              const p = panel(m, '未解锁');
-              h('p', '', p, need ? `${c.label.zh} · ${c.title.zh} 要先通关${need.label.zh}才能玩。` : '这一章暂时还不能玩。');
-              const row = h('div', 'btn-row', p);
-              h('button', 'btn', row, '知道了').addEventListener('click', () => p.parentNode.remove());
-            } else {
-              const p = panel(m, '敬请期待');
-              h('p', '', p, `${c.label.zh} 还在制作中，敬请期待。`);
-              const row = h('div', 'btn-row', p);
-              h('button', 'btn', row, '知道了').addEventListener('click', () => p.parentNode.remove());
-            }
+            const p = panel(m, gated ? '未解锁' : '敬请期待');
+            h('p', '', p, status.textContent);
+            const row = h('div', 'btn-row', p);
+            h('button', 'btn', row, '知道了').addEventListener('click', () => p.parentNode.remove());
             return;
           }
           if (liveSave(c)) chooseContinue(c);
@@ -1632,10 +1654,8 @@ export const ui = {
         h('button', 'btn', row, '重新开始').addEventListener('click', () => finish({ number: c.number, fresh: true }));
       };
       play.addEventListener('click', () => {
-        // ▶ 优先继续最近玩的那一章；没有可继续的章节时退回第一个可玩章节，别让点击完全没反应。
-        if (resume) { finish({ number: resume.number, fresh: !resumeSave }); return; }
-        if (!first) return;
-        finish({ number: first.number, fresh: !liveSave(first) });
+        const target = resume || first;
+        if (target) finish({ number: target.number, fresh: !liveSave(target) });
       });
       newBtn.addEventListener('click', () => {
         audio.unlock();
@@ -1690,6 +1710,13 @@ function volumeRow(p) {
   cb.checked = audio.muted;
   h('span', '', mrow, '静音');
   cb.addEventListener('change', () => audio.mute(cb.checked));
+  if (window.speechSynthesis) {
+    const voiceRow = h('label', 'vol-row', p);
+    const enabled = h('input', '', voiceRow);
+    enabled.type = 'checkbox'; enabled.checked = audio.readAloud;
+    h('span', '', voiceRow, '本机中文朗读对白');
+    enabled.addEventListener('change', () => audio.setReadAloud(enabled.checked));
+  }
 }
 
 function settingsPanel(parent, onWiped) {
@@ -1727,6 +1754,8 @@ function achievementsPanel(parent, chapters = []) {
   const scroll = h('div', 'ach-scroll', p);
   const hist = state.achievementHistory();
   const shown = new Set();
+  const all = chapters.flatMap(c => Object.keys(c.achievements || {}));
+  if (all.length) p.querySelector('h2').textContent = '成就　' + all.filter(id => hist[id]).length + ' / ' + all.length;
   const group = (head, tail, rows) => {
     const hd = h('div', 'ach-head', scroll);
     h('span', '', hd, head);
@@ -1743,6 +1772,12 @@ function achievementsPanel(parent, chapters = []) {
       g.fillRect(0, 0, 96, 96);
       drawChalk(g, chalkStrokes(id, 12, 12, 72), 1, 3.2, 5);
       const txt = h('div', 'ach-txt', row);
+      const symbol = ['the_first_symbol','p2_sign','the_third_symbol','p4_sign','p5_sign','p6_sign','p7_sign','p8_sign','p9_sign','p10_sign'].indexOf(id);
+      if (got && symbol >= 0) {
+        g.fillRect(0, 0, 96, 96); g.fillStyle = '#f4dfb8';
+        g.font = '60px "Segoe UI Symbol",serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(marks[symbol],48,50);
+      }
       h('div', 'ach-zh', txt, zh || id);
       h('div', 'ach-en', txt, got ? (en || '') : '尚未解锁');
       if (got && hist[id].t) h('div', 'ach-date', txt, fmtTime(hist[id].t));
@@ -1759,7 +1794,7 @@ function achievementsPanel(parent, chapters = []) {
   const rest = Object.keys(hist).filter((id) => !shown.has(id));
   if (rest.length) {
     const defs = ctx.achievementDefs || {};
-    group('其他章节', `${rest.length}`, rest.map((id) => ({ id, zh: hist[id].zh || (defs[id] && defs[id].zh), en: hist[id].en || (defs[id] && defs[id].en) })));
+    group('旧版记录', `${rest.length}`, rest.map((id) => ({ id, zh: hist[id].zh || (defs[id] && defs[id].zh), en: hist[id].en || (defs[id] && defs[id].en) })));
   }
   if (!shown.size) h('p', '', p, '暂无成就。');
 }

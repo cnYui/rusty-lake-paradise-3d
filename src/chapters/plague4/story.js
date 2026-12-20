@@ -53,7 +53,7 @@ export function setup(ctx) {
     await ctx.cutscene(async () => {
       ctx.sfx('crack'); W.fly.visible = true; W.fly.position.set(-5.5, 0.8, 17.2);
       await ctx.animate(1500, (k) => { W.cocoon.setOpen(k > 0.25); W.fly.position.y = 0.8 + k * 2; });
-      ctx.setFlag('p4_fly_awake'); refresh(ctx);
+      ctx.setFlag('p4_fly_awake'); ctx.achieve('p4_flight'); refresh(ctx);
     });
     await ctx.say(T.cocoon);
   } });
@@ -70,10 +70,18 @@ export function setup(ctx) {
       if (await ctx.give('worm', { from: W.uncle })) ctx.setFlag('p4_worm_taken');
     } else await ctx.say(T.uncleWaiting);
   }, onItem: { candle: async () => {
-    noItem(ctx); ctx.setFlag('p4_card_seen'); ctx.achieve('p4_card');
+    noItem(ctx); ctx.setFlag('p4_card_seen');
     await ctx.ui.doc({ envelope: false, hint: '', pages: [{ lines: ['♥　♥　♥', T.card] }] });
   } } });
 
+  hs('p4_hole', ['rabbit'], W.rabbitHole, {
+    when: () => ctx.flag('p4_rabbit_eaten') && !ctx.flag('p4_hand'),
+    onClick: async () => {
+      const taps = count(ctx, 'p4_hole_taps') + 1;
+      ctx.setFlag('p4_hole_taps', taps); ctx.sfx('rustle');
+      if (taps >= 4) { ctx.setFlag('p4_hand'); ctx.achieve('p4_trick'); }
+    },
+  });
   hs('rabbit_bait', ['rabbit'], W.rabbitHole, {
     when: () => !ctx.flag('p4_rabbit_lured'), onClick: () => ctx.say(T.rabbit),
     onItem: { carrot: async () => { ctx.take('carrot'); ctx.setFlag('p4_rabbit_lured'); refresh(ctx); ctx.sfx('rustle'); } },
@@ -149,7 +157,7 @@ export function setup(ctx) {
     await W.owl.flap({ crush: !!loaded });
     if (loaded) {
       ctx.setFlag('p4_owl_count', count(ctx, 'p4_owl_count') + 1); ctx.setFlag('p4_owl_loaded', null);
-      if (count(ctx, 'p4_owl_count') === 3) { ctx.achieve('p4_hearts'); ctx.sfx('bell'); }
+      if (count(ctx, 'p4_owl_count') === 3) { ctx.sfx('bell'); }
     }
     refresh(ctx);
   } });
@@ -201,7 +209,7 @@ export function setup(ctx) {
       ctx.sfx('wing');
       await ctx.animate(1700, (k) => { W.insideFly.position.lerpVectors(start, new ctx.THREE.Vector3(398.5, 1.4, -0.6), k); });
       await ctx.animate(1400, (k) => { W.father.position.y = k * 2.4; W.insideFly.position.set(398.5 + k * 2.2, 1.4 + k * 1.3, -0.6 - k * 0.7); });
-      ctx.setFlag('p4_father_taken'); refresh(ctx);
+      ctx.setFlag('p4_father_taken'); ctx.achieve('p4_father'); refresh(ctx);
     });
     await ctx.go('memory');
   };
@@ -225,7 +233,7 @@ export function setup(ctx) {
   hs('memory_revisit', ['temple_int'], W.chair, { cursor: 'zoom', when: () => !!ctx.flag('p4_father_taken'), goto: 'memory' });
   const memoryHit = ctx.hotspots.makeProxy(2.4, 2.2, 0.6, [500, 1.1, -0.4], ctx.world.zones.memory);
   hs('memory_scene', ['memory'], memoryHit, { onClick: async () => {
-    ctx.setFlag('p4_memory_seen'); ctx.achieve('p4_memory'); await ctx.say(T.memory); refresh(ctx); await ctx.go('temple_int');
+    ctx.setFlag('p4_memory_seen'); await ctx.say(T.memory); refresh(ctx); await ctx.go('temple_int');
   } });
   pickup('black_cube', ['temple_int'], W.cube, 'black_cube', 'p4_cube_taken', () => !!ctx.flag('p4_memory_seen'));
   hs('altar_zoom', ['temple_int'], W.holder, { cursor: 'zoom', when: () => !!ctx.flag('p4_cube_taken'), goto: 'altar' });
@@ -279,7 +287,7 @@ function setupCrab(ctx, hs) {
         }
         if (result.ok) {
           ctx.sfx('pickup'); ctx.setFlag('p4_crab_round', round + 1); ctx.setFlag('p4_crab_shells', null);
-          if (round === 2) ctx.achieve('p4_crab');
+
         } else ctx.sfx('wrong');
         refresh(ctx);
       });

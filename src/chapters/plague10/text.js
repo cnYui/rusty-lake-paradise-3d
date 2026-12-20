@@ -107,8 +107,9 @@ export const T = {
 };
 
 export const ACHIEVEMENTS = {
-  p10_tell: { zh: '神射手', en: 'Marksman' },
-  p10_true_colours: { zh: '本来面目', en: 'True Colours' },
-  p10_owls: { zh: 'OWLS', en: 'OWLS' },
-  p10_its_time: { zh: '是时候了', en: "It's Time" },
+  p10_drum: { zh: '鼓声响起', en: 'The Drummer' },
+  p10_egg: { zh: '蛋黄里的鸣叫', en: 'A Tiny Chirp' },
+  p10_mask: { zh: '隐藏的面具', en: 'Behind the Slab' },
+  p10_rise: { zh: '重返湖畔', en: 'Return to the Lake' },
+  p10_sign: { zh: '第十个符号', en: 'Tenth Mark' },
 };

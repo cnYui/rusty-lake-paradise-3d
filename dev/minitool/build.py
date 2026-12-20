@@ -176,7 +176,7 @@ def main():
             'src/chapters/plague8/rules.js': (0, 1),
             'src/chapters/plague8/text.js': (0, 1),
             'src/chapters/plague8/world.js': (0, 1),
-            'src/chapters/plague9/text.js': (3, 2),
+            'src/chapters/plague9/text.js': (2, 2),
             'src/chapters/plague10/index.js': (0, 2),
             'src/chapters/plague10/text.js': (0, 1),
         }
@@ -513,8 +513,8 @@ def main():
             "  if (window.__XHS && window.__XHS.haptic) window.__XHS.haptic.short('light');",
         )])
         patch('src/core/audio.js', [(
-            "  sfx(name) {\n    if (!ac) return;",
-            "  sfx(name) {\n"
+            "  sfx(name, synthOnly = false) {\n    if (!ac) return;",
+            "  sfx(name, synthOnly = false) {\n"
             "    // 拿到道具、合成、解锁和成就的集中反馈；静音 / 音频尚未解锁时也能给触感。\n"
             "    if (window.__XHS && window.__XHS.haptic && ['pickup', 'combine', 'unlock', 'achievement'].includes(name)) window.__XHS.haptic.short('medium');\n"
             "    if (!ac) return;",

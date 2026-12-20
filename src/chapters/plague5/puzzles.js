@@ -18,6 +18,13 @@ function setupCow(ctx) {
   pickup(ctx, 'p5_bucket', ['p5_forest'], W.bucket, 'empty_bucket', 'bucket_taken');
   pickup(ctx, 'p5_knife', ['p5_kitchen'], W.knife, 'knife', 'knife_taken');
   // 疫斑就长在真实的牛模型上：点牛身侧面推近镜头，再按颜色把斑点两两配对
+  define(ctx, 'p5_head', ['p5_cow'], W.cow.getObjectByName('cow_head') || ctx.hotspots.makeProxy(0.8, 1, 0.9, [1.35, 1.9, 0.16], W.cow), {
+    onClick: () => {
+      const taps = (ctx.flag('p5_moos') || 0) + 1;
+      ctx.setFlag('p5_moos', taps); ctx.sfx('moo');
+      if (taps >= 3) ctx.achieve('p5_cow');
+    },
+  });
   define(ctx, 'p5_cow_skin', ['p5_cow'], W.cow.getObjectByName('cow_body'), { cursor: 'zoom', when: () => !ctx.flag('cow_cured'), goto: 'p5_skin' });
   W.cow.userData.dots.forEach((dot, index) => define(ctx, `p5_skin_dot_${index}`, ['p5_skin'], dot, {
     when: () => !ctx.flag('cow_cured') && !(ctx.flag('cow_pairs') || []).includes(index),
@@ -29,7 +36,7 @@ function setupCow(ctx) {
         ctx.setFlag('cow_selected', null);
         if (COW_PAIRS[selected] === COW_PAIRS[index]) {
           const next = [...cleared, selected, index]; ctx.setFlag('cow_pairs', next); ctx.sfx('click');
-          if (next.length === COW_PAIRS.length) { ctx.setFlag('cow_cured'); ctx.achieve('sickly_cow'); }
+          if (next.length === COW_PAIRS.length) { ctx.setFlag('cow_cured'); }
         } else { ctx.sfx('wrong'); ctx.say(T.cowPair); }
       }
       refresh(ctx);
@@ -84,7 +91,7 @@ function setupField(ctx) {
         if (nextRound === FIELD_LEVELS.length) {
           ctx.setFlag('field_solved'); refresh(ctx);
           await ctx.give('tomato', { from: W.field }); await ctx.give('cucumber', { from: W.field });
-          ctx.achieve('p5_harvest');
+
         } else { ctx.setFlag('field_positions', null); ctx.say(T.fieldNext); }
       }
       refresh(ctx);
@@ -111,7 +118,7 @@ function setupThreads(ctx) {
             ctx.setFlag('constellation_edges', next); ctx.sfx('click');
             if (threadSolved(level, next)) {
               const nextStage = stage() + 1; ctx.setFlag('constellation_stage', nextStage);
-              if (nextStage === THREAD_LEVELS.length) { ctx.setFlag('constellation_solved'); ctx.achieve('perfect_constellation'); ctx.say(T.threadDone); }
+              if (nextStage === THREAD_LEVELS.length) { ctx.setFlag('constellation_solved'); ctx.say(T.threadDone); }
               else { ctx.setFlag('constellation_edges', []); ctx.say(T.threadNext); }
             }
           }
@@ -175,7 +182,7 @@ function setupDining(ctx) {
     const layers = ctx.flag('burger_layers') || [];
     if (id !== BURGER_ORDER[layers.length]) { ctx.sfx('wrong'); ctx.state.select(null); return ctx.say(T.burgerWrong); }
     ctx.take(id); const next = [...layers, id]; ctx.setFlag('burger_layers', next);
-    if (next.length === BURGER_ORDER.length) ctx.setFlag('burger_complete');
+    if (next.length === BURGER_ORDER.length) { ctx.setFlag('burger_complete'); ctx.achieve('p5_burger'); }
     refresh(ctx); ctx.sfx('click');
   }]));
   define(ctx, 'p5_plate', ['p5_table'], W.plate, { cursor: 'use', when: () => !ctx.flag('burger_complete'), onClick: () => ctx.say(T.plate), onItem });
@@ -190,7 +197,20 @@ function setupDining(ctx) {
       ctx.setFlag('gerard_fed'); refresh(ctx); await ctx.say(T.gerardFed);
     }) },
   });
-  define(ctx, 'p5_father', ['p5_dining'], W.father, { cursor: 'talk', onClick: () => ctx.say(T.father) });
+  define(ctx, 'p5_father', ['p5_dining'], W.father, {
+    cursor: 'talk',
+    onClick: () => {
+      if (!ctx.flag('p5_unwrapped')) {
+        ctx.setFlag('p5_unwrapped'); W.fatherRig.setBandage(false); ctx.sfx('rustle');
+      }
+      return ctx.say(T.father);
+    },
+    onItem: { cheese: () => {
+      ctx.state.select(null);
+      if (!ctx.flag('p5_returned') || ctx.flag('burger_complete')) return ctx.sfx('wrong');
+      ctx.sfx('drink'); ctx.achieve('p5_cheese');
+    } },
+  });
   define(ctx, 'p5_memory_disk', ['p5_toilet'], W.disk, { cursor: 'zoom', onClick: async () => {
     if (!ctx.flag('gerard_fed')) return ctx.say(T.toiletLocked);
     if (!ctx.flag('constellation_solved')) return ctx.say(T.diskLocked);
@@ -240,10 +260,10 @@ export function setup(ctx) {
 }
 
 export const walkthrough = [
-  { click: 'p5_overview_island' }, { click: 'p5_lettuce' }, { click: 'p5_cow_zoom' }, { click: 'p5_cow_skin' },
+  { click: 'p5_overview_island' }, { click: 'p5_lettuce' }, { click: 'p5_cow_zoom' }, { repeat: 3, step: { click: 'p5_head' } }, { click: 'p5_cow_skin' },
   ...[0, 6, 1, 8, 2, 5, 3, 9, 4, 7].map((index) => ({ click: `p5_skin_dot_${index}` })),
   { expectFlag: 'cow_cured' }, { back: true }, { back: true },
-  { go: 'p5_forest' }, { click: 'p5_bucket' }, { click: 'p5_field_entry' },
+  { go: 'p5_forest' }, { click: 'p5_boar_0' }, { click: 'p5_bucket' }, { click: 'p5_field_entry' },
   ...FIELD_LEVELS.flatMap((level) => level.solution.flatMap(([x, y], index) => [{ click: `p5_field_tray_${index}` }, { click: `p5_field_cell_${y * FIELD_SIZE[0] + x}` }])),
   { expectFlag: 'field_solved' }, { back: true }, { click: 'p5_constellation_entry' },
   ...THREAD_LEVELS.flatMap((level) => level.edges.flatMap(([a, b]) => [{ click: `p5_thread_dot_${a}` }, { click: `p5_thread_dot_${b}` }])),
@@ -253,11 +273,12 @@ export const walkthrough = [
   { back: true }, { go: 'p5_house' }, { click: 'p5_house_entry' }, { click: 'p5_cutboard_zoom' },
   { use: 'raw_meat', on: 'p5_cutboard' }, { use: 'tomato', on: 'p5_cutboard' }, { use: 'cucumber', on: 'p5_cutboard' },
   { back: true }, { click: 'p5_pot_zoom' }, { use: 'ground_meat', on: 'p5_pot' }, { click: 'p5_pot' },
-  { back: true }, { click: 'p5_dining_entry' }, { click: 'p5_dining_menu' }, { click: 'p5_plate_zoom' }, { click: 'p5_buns' },
+  { back: true }, { click: 'p5_dining_entry' }, { click: 'p5_father' }, { back: true }, { click: 'p5_dining_entry' }, { use: 'cheese', on: 'p5_father' },
+  { click: 'p5_dining_menu' }, { click: 'p5_plate_zoom' }, { click: 'p5_buns' },
   ...BURGER_ORDER.map((id) => ({ use: id, on: 'p5_plate' })),
   { expectFlag: 'burger_complete' }, { click: 'p5_burger_pickup' }, { back: true }, { use: 'burger', on: 'p5_gerard' },
-  { back: true }, { click: 'p5_kitchen_exit' }, { click: 'p5_toilet_entry' }, { click: 'p5_memory_disk' }, { click: 'p5_black_cube' },
-  { expectFlag: 'cube_taken' }, { back: true }, { back: true }, { go: 'p5_temple' }, { click: 'p5_temple_entry' },
+  { back: true }, { click: 'p5_kitchen_exit' }, { click: 'p5_toilet_entry' }, { click: 'p5_memory_disk' }, { click: 'p5_mark' }, { click: 'p5_black_cube' },
+  { expectFlag: 'cube_taken' }, { back: true }, { back: true }, { go: 'p5_temple' }, { click: 'p5_boar_1' }, { click: 'p5_temple_entry' },
   { click: 'p5_altar_entry' }, { click: 'p5_holder' }, { use: 'black_cube', on: 'p5_holder' }, { click: 'p5_font' }, { click: 'p5_holder' },
   { click: 'p5_painting_entry' }, { click: 'p5_painting' }, { click: 'p5_painting' }, { click: 'p5_painting' }, { expectFlag: 'plague5_complete' },
 ];

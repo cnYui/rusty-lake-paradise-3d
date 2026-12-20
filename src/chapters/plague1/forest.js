@@ -86,7 +86,6 @@ export async function setup(ctx) {
       ctx.setFlag('margaret_leech_taken');
       await ctx.give('leech', { from: margaret.root });
       await margaret.holdLeech?.(false); margaret.setNose?.('none', { instant: true });
-      ctx.achieve('the_eilander_family', { anchor: margaret.root });
     }
   } });
 
@@ -113,12 +112,17 @@ export async function setup(ctx) {
     ctx.sfx('goat');
     await Promise.all([goat.drink(), ctx.wait(1200).then(() => bucket.setFill(0.35))]);
   }) } });
-  ctx.hotspots.define({ id: 'goat', views: ['forest_clearing'], object: goat.root, cursor: 'talk', onClick: async () => {
+  ctx.hotspots.define({ id: 'goat', views: ['forest_clearing'], object: goat.root, cursor: 'talk',
+    onItem: { machete: async () => {
+      ctx.state.select(null);
+      ctx.sfx('goat');
+      await goat.bleat();
+      ctx.achieve('save_the_goat', { anchor: goat.root });
+    } }, onClick: async () => {
     if (ctx.flag('goat_drank') && !ctx.flag('goat_leech_taken')) {
       ctx.setFlag('goat_leech_taken');
       await goat.tongueLeech(false);
       await ctx.give('leech', { from: goat.headTop || goat.root });
-      ctx.achieve('save_the_goat', { anchor: goat.headTop || goat.root });
       return;
     }
     ctx.sfx('goat');
@@ -130,7 +134,13 @@ export async function setup(ctx) {
   ctx.hotspots.define({ id: 'house_exit', views: ['house_int'], object: houseExit, cursor: 'zoom', goto: 'house_clearing' });
   // 墙上的两幅画：点击后全屏放大查看
   ctx.hotspots.define({ id: 'photo', views: ['house_int'], object: photo, cursor: 'zoom', onClick: async () => {
-    await ctx.ui.viewImage(photo.snapshot(), { title: T.photoTitle, from: photo.getObjectByName('family_photo_frame') || photo });
+    const picture = photo.snapshot();
+    picture.onclick = (event) => {
+      const box = picture.getBoundingClientRect();
+      const x = (event.clientX - box.left) / box.width, y = (event.clientY - box.top) / box.height;
+      if (x > 0.49 && x < 0.60 && y > 0.38 && y < 0.54) ctx.achieve('the_eilander_family');
+    };
+    await ctx.ui.viewImage(picture, { title: T.photoTitle, from: photo.getObjectByName('family_photo_frame') || photo });
   } });
   ctx.hotspots.define({ id: 'portrait', views: ['house_int'], object: portrait, cursor: 'zoom', onClick: async () => {
     await ctx.ui.viewImage(portrait.snapshot(), { title: T.portraitTitle, from: portrait.getObjectByName('portrait_caroline_frame') || portrait });
@@ -235,8 +245,8 @@ export function sync(ctx) {
 }
 
 export const walkthrough = [
-  { go: 'forest_clearing' }, { repeat: 6, step: { click: 'margaret' } },
-  { go: 'house_clearing' }, { click: 'house_entry' }, { click: 'photo' }, { click: 'portrait' },
+  { go: 'forest_clearing' }, { use: 'machete', on: 'goat' }, { repeat: 6, step: { click: 'margaret' } },
+  { go: 'house_clearing' }, { click: 'house_entry' }, { click: 'photo', imagePoint: [0.54, 0.45] }, { click: 'portrait' },
   { click: 'plate' }, { click: 'plate_cut' }, { click: 'plate_leech' },
   { go: 'house_int' }, { click: 'cabinet' }, { click: 'cabinet' }, { click: 'cabinet' }, { expectItem: 'jug' },
   { go: 'pump_clearing' }, { use: 'jug', on: 'pump' }, { expectItem: 'jug_blood' },

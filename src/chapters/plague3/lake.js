@@ -1,11 +1,11 @@
 // 湖岸：脸上爬满蚊子的 Margaret（苍蝇拍给她，拿死蚊子）和她右手边的木桩（蜗牛、斧子，砍裂后有“第三个符号”）（docs/plague3_design.md 4.5）。
-// 旗标：p3_margaret_swatted / p3_gnats_taken / p3_snail_taken / p3_axe_taken / p3_stump_hits（0..8）；sync() 双向恢复。
+// 旗标：p3_margaret_swatted / p3_gnats_taken / p3_snail_taken / p3_axe_taken / p3_stump_hits（0..9）；sync() 双向恢复。
 import { W, SPOTS, placeProp, character, closeup, giveItem, numberFlag, addCircle } from './world.js';
 
 let S;
 
 /** 砍木桩的次数 → 裂纹级别：第 3、6、8 下裂纹加深。 */
-export const crackOf = (hits) => (hits >= 8 ? 3 : hits >= 6 ? 2 : hits >= 3 ? 1 : 0);
+export const crackOf = (hits) => (hits >= 9 ? 3 : hits >= 6 ? 2 : hits >= 3 ? 1 : 0);
 
 export async function setup(ctx) {
   const ext = W.zones.exterior;
@@ -70,7 +70,7 @@ export async function setup(ctx) {
     id: 'p3_stump_hit', views: ['p3_stump'], object: stump.getObjectByName('stump_hit'), cursor: 'use',
     onItem: {
       p3_axe: () => ctx.cutscene(async () => {
-        const hits = Math.min(8, numberFlag(ctx, 'p3_stump_hits') + 1);
+        const hits = Math.min(9, numberFlag(ctx, 'p3_stump_hits') + 1);
         if (hits === numberFlag(ctx, 'p3_stump_hits')) return;
         ctx.setFlag('p3_stump_hits', hits); ctx.sfx('chop');
         await stump.hit();
@@ -82,7 +82,7 @@ export async function setup(ctx) {
   ctx.hotspots.define({
     id: 'p3_stump_symbol', views: ['p3_stump'], object: stump.getObjectByName('stump_symbol_hit'), cursor: 'pointer',
     when: () => crackOf(numberFlag(ctx, 'p3_stump_hits')) >= 3,
-    onClick: async () => { ctx.sfx('achievement'); ctx.achieve('the_third_symbol', { anchor: stump }); },
+    onClick: async () => { ctx.achieve('the_third_symbol', { anchor: stump }); },
   });
 }
 
@@ -101,5 +101,5 @@ export const walkthrough = [
   { use: 'p3_swatter', on: 'p3_margaret' }, { expectFlag: 'p3_margaret_swatted' }, { click: 'p3_gnats_item' }, { expectItem: 'p3_gnats' }, { back: true },
   { click: 'p3_stump_zoom' }, { expectView: 'p3_stump' }, { click: 'p3_snail' }, { click: 'p3_axe' }, { expectItem: ['p3_snail', 'p3_axe'] },
   // 成就“第三个符号”：斧子砍木桩 8 下裂开，点里面的符号（可选；斧子不会用掉，之后照样去砍红叉树）
-  { repeat: 8, step: { use: 'p3_axe', on: 'p3_stump_hit' } }, { click: 'p3_stump_symbol' }, { back: true },
+  { repeat: 9, step: { use: 'p3_axe', on: 'p3_stump_hit' } }, { click: 'p3_stump_symbol' }, { back: true },
 ];

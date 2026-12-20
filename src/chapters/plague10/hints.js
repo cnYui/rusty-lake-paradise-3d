@@ -38,7 +38,7 @@ export const HINTS = [
   { id: 'stove', after: ['face'], done: (s) => s.flag('stove_lit'),
     text: '木屋的炉子没有火：选中蜡烛，用在炉门上。' },
   { id: 'chick', after: ['pan', 'stove'], done: (s) => s.flag('chick_taken'),
-    text: '平底锅里孵出了一只小鸡，拿起来。' },
+    text: '多点几次锅里的蛋黄。等小鸡出现，再轻点它几次。' },
 
   // ---- 树林路口：仓鸮和食丸 ----
   { id: 'owl', after: ['chick'], done: (s) => s.flag('owl_fed'),

@@ -50,7 +50,7 @@ export const HINTS = [
   { id: 'place_cube', after: ['open_coffin'], done: (s) => s.flag('holder_closed'),
     text: '带着黑方块去水池旁边的神殿，进殿后选中它，放进悬在圣水盆上方、带翅膀的吊架里。' },
   { id: 'font', after: ['place_cube'], done: (s) => s.flag('reflection_seen'),
-    text: '吊架合上以后，点一下它下面的圣水盆，看看水里有什么。' },
+    text: '吊架合上以后，先点圣水盆看倒影，再点一次水中的脸。' },
   { id: 'lower_holder', after: ['font'], done: (s) => s.flag('holder_lowered'),
     text: '再点一下那个带翅膀的吊架，让它降下来。' },
   { id: 'painting', after: ['lower_holder'], done: (s) => s.flag('painting_lit'),

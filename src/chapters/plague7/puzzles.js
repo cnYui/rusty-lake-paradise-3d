@@ -113,7 +113,7 @@ function setupSnowman(ctx) {
     ctx.take(part); ctx.setFlag('snowman_parts', next); ctx.sfx('squish'); refresh(ctx);
     if (SNOWMAN_PARTS.every((p) => next.includes(p))) return ctx.cutscene(async () => {
       await ctx.wait(400); ctx.setFlag('snowman_alive'); ctx.sfx('stinger'); refresh(ctx);
-      ctx.achieve('p7_snowman');
+      ctx.hintOnce('snow_hands', '雪人想牵你的手。左、右、右、左。');
       await ctx.say(T.snowmanFace); await ctx.say(T.snowmanAlive);
     });
   };
@@ -183,7 +183,7 @@ function setupHouse(ctx) {
       const list = ctx.flag('machine_diamonds') || [];
       if (list.includes(d)) return;
       const next = [...list, d]; ctx.take(d); ctx.setFlag('machine_diamonds', next); ctx.sfx('click'); refresh(ctx);
-      if (next.length === 3) { ctx.achieve('p7_three_diamonds'); ctx.sfx('holy'); ctx.say(T.machineFull); }
+      if (next.length === 3) { ctx.sfx('holy'); ctx.say(T.machineFull); }
     }])),
   });
   pickup(ctx, 'p7_ball', ['p7_machine'], W.machine.userData.ball, 'crystal_ball', 'ball_taken', () => (ctx.flag('machine_diamonds') || []).length >= 3);
@@ -277,9 +277,9 @@ function skateClicks() {
 const iceClicks = () => ICE_SOLUTIONS.flatMap((sol) => sol.flatMap(([a, b]) => [{ click: `p7_ice_${a[0]}_${a[1]}` }, { click: `p7_ice_${b[0]}_${b[1]}` }]));
 
 export const walkthrough = [
-  { click: 'p7_overview_island' }, { click: 'p7_caroline' }, ...skateClicks(), { expectFlag: 'skate_done' }, { click: 'p7_rink_carrot' }, { back: true },
+  { click: 'p7_overview_island' }, { click: 'p7_caroline' }, ...skateClicks(), { expectFlag: 'skate_done' }, { click: 'p7_fish' }, { click: 'p7_rink_carrot' }, { back: true },
   { go: 'p7_forest' }, { click: 'p7_scarf' }, { click: 'p7_branches' },
-  { go: 'p7_temple' }, { click: 'p7_temple_entry' }, { click: 'p7_hammer' }, { back: true },
+  { go: 'p7_temple' }, { click: 'p7_temple_entry' }, { click: 'p7_hammer' }, { use: 'hammer', on: 'p7_ice_cap' }, { back: true },
   { go: 'p7_forest' }, { use: 'hammer', on: 'p7_vase' }, { click: 'p7_vase' },
   { click: 'p7_squirrel_zoom' }, { use: 'hammer', on: 'p7_squirrel_tree' }, { click: 'p7_squirrel' }, { expectItem: ['pistachio', 'squirrel_fur'] }, { back: true },
   { go: 'p7_grove' }, { click: 'p7_icepool_zoom' }, ...iceClicks(), { expectFlag: 'icepool_done' }, { click: 'p7_ice_diamond' }, { back: true },
@@ -290,12 +290,12 @@ export const walkthrough = [
   { click: 'p7_table_zoom' }, { use: 'horn', on: 'p7_icicle' }, { click: 'p7_bucket' }, { use: 'pistachio', on: 'p7_snowball' }, { back: true },
   { click: 'p7_gerard_zoom' }, { use: 'ice_cream_pistachio', on: 'p7_gerard' }, { expectFlag: 'hat_taken' }, { back: true },
   { go: 'p7_grove' }, { click: 'p7_snowman_zoom' }, ...['scarf', 'hat', 'branches', 'stones', 'carrot'].map((p) => ({ use: p, on: 'p7_snowman' })),
-  { expectFlag: 'snowman_alive' }, { click: 'p7_diamond_snow' }, { back: true },
+  { expectFlag: 'snowman_alive' }, ...['L','R','R','L'].map(side => ({ click: `p7_hand_${side}` })), { click: 'p7_diamond_snow' }, { back: true },
   { go: 'p7_lake' }, { click: 'p7_iceblock_zoom' }, { use: 'stake', on: 'p7_iceblock' }, { use: 'hammer', on: 'p7_iceblock' },
   { use: 'squirrel_fur', on: 'p7_youth' }, { expectItem: 'diamond_youth' }, { back: true },
   { go: 'p7_house' }, { click: 'p7_house_entry' }, { click: 'p7_machine_zoom' },
   ...DIAMONDS.map((d) => ({ use: d, on: 'p7_machine' })), { click: 'p7_ball' }, { back: true },
-  { go: 'p7_temple' }, { click: 'p7_temple_entry' }, { click: 'p7_altar_entry' }, { use: 'crystal_ball', on: 'p7_font_ball' }, { click: 'p7_cube' },
+  { go: 'p7_temple' }, { click: 'p7_temple_entry' }, { click: 'p7_altar_entry' }, { use: 'crystal_ball', on: 'p7_font_ball' }, { click: 'p7_cube' }, { back: true }, { back: true }, { click: 'p7_rubble' }, { click: 'p7_mark' }, { click: 'p7_temple_entry' }, { click: 'p7_altar_entry' },
   { click: 'p7_holder' }, { use: 'black_cube', on: 'p7_holder' }, { click: 'p7_font' }, { click: 'p7_holder' },
   { click: 'p7_painting_entry' }, { click: 'p7_painting' }, { click: 'p7_painting' }, { click: 'p7_painting' },
   { expectFlag: 'plague7_complete' },

@@ -65,7 +65,7 @@ function setupGate(ctx) {
     onItem: { axe: () => ctx.cutscene(async () => {
       ctx.take('axe'); ctx.sfx('chop');
       await W.boards.chop(); ctx.sfx('gate');
-      await W.gate.openDoors(); ctx.setFlag('gate_open'); refresh(ctx);
+      await W.gate.openDoors(); ctx.setFlag('gate_open'); ctx.achieve('p8_gate'); refresh(ctx);
       await ctx.say(T.gateOpen);
     }) },
   });
@@ -85,7 +85,7 @@ function setupGate(ctx) {
       refresh(ctx);
       if (next && boxSolved(next)) await ctx.cutscene(async () => {
         await ctx.wait(250); ctx.sfx('chest_open'); await W.box.open();
-        ctx.setFlag('box_open'); refresh(ctx); ctx.achieve('p8_three_men');
+        ctx.setFlag('box_open'); refresh(ctx);
         await ctx.say(T.boxOpen);
       });
     },
@@ -102,30 +102,36 @@ function hatch(ctx) {
     await ctx.say(T.chorusDone);
     ctx.sfx('whoosh'); W.grasshopper.flyAway();
     await W.chorus.flyAll();
-    ctx.achieve('p8_chorus');
     ctx.sfx('hatch'); await W.egg.hatch();
     const m = W.mantis, base = mantisPos(MANTIS.hatch);
     m.visible = true; m.rotation.y = 0; m.position.set(base[0], base[1] - 5.6, base[2]);
     ctx.sfx('mantis');
     await ctx.animate(2000, (k) => { m.position.y = base[1] - 5.6 * (1 - k); }, ctx.Ease.outCubic);
-    ctx.setFlag('mantis_awake'); refresh(ctx);
+    ctx.setFlag('mantis_awake'); ctx.achieve('p8_hatch'); refresh(ctx);
     await ctx.say(T.eggHatch);
   });
 }
 
 function setupForest(ctx) {
   W.chorus.userData.locusts.forEach((h, i) => define(ctx, `p8_locust_${i}`, ['p8_locusts'], h, {
-    when: () => !ctx.flag('mantis_awake'),
+    when: () => !ctx.flag('mantis_awake') && !ctx.flag('p8_song_done'),
     onClick: async () => {
       const level = h.userData.level, before = Number(ctx.flag('chorus_step')) || 0, step = chorusPress(before, level);
       ctx.sfx(`locust_${level}`); W.chorus.chirp(i);
       ctx.setFlag('chorus_step', step);
-      if (chorusDone(step)) return hatch(ctx);
+      if (chorusDone(step)) {
+        ctx.setFlag('p8_song_done');
+        return ctx.say('林间的蚱蜢不唱了，去看看它。');
+      }
       if (before > 0 && level !== SCORE[before]) await ctx.say(T.chorusWrong);
     },
   }));
-  define(ctx, 'p8_grasshopper', ['p8_forest'], W.grasshopper, { cursor: 'talk', when: () => !ctx.flag('mantis_awake'), onClick: () => ctx.say(T.grasshopper) });
-  define(ctx, 'p8_egg', ['p8_forest', 'p8_locusts'], W.egg, { cursor: 'zoom', when: () => !ctx.flag('mantis_awake'), onClick: () => ctx.say(T.egg) });
+  define(ctx, 'p8_grasshopper', ['p8_forest'], W.grasshopper, { cursor: 'talk', when: () => !ctx.flag('mantis_awake'), onClick: () => { if (ctx.flag('p8_song_done')) { ctx.setFlag('p8_egg_ready'); ctx.sfx('rustle'); } return ctx.say(T.grasshopper); } });
+  define(ctx, 'p8_egg', ['p8_forest', 'p8_locusts'], W.egg, { cursor: 'zoom', when: () => !ctx.flag('mantis_awake'), onClick: () => {
+    if (!ctx.flag('p8_egg_ready')) return ctx.say(T.egg);
+    const n = (ctx.flag('p8_shell') || 0) + 1; ctx.setFlag('p8_shell', n); ctx.sfx('hatch');
+    if (n >= 3) return hatch(ctx);
+  } });
   define(ctx, 'p8_shadow', ['p8_forest'], W.shadowRig.parts.body, { cursor: 'talk', onClick: () => ctx.say(T.shadow) });
   define(ctx, 'p8_mantis', ROAM, W.mantis, {
     cursor: 'talk', when: () => !!ctx.flag('mantis_awake') && !ctx.flag('horn_given'),
@@ -149,7 +155,7 @@ function setupForest(ctx) {
       await ctx.say(T.owlGone);
     }) },
   });
-  pickup(ctx, 'p8_key', ['p8_owl'], W.owlTree.userData.key, 'key', 'key_taken', () => !!ctx.flag('owl_taken'), () => ctx.achieve('p8_owls'));
+  pickup(ctx, 'p8_key', ['p8_owl'], W.owlTree.userData.key, 'key', 'key_taken', () => !!ctx.flag('owl_taken'), undefined);
 }
 
 // 刻着眼睛的树：拿到“看得清的眼睛”以后点它，雾短暂散开、露出藏着的东西
@@ -329,17 +335,19 @@ export const walkthrough = [
   { click: 'p8_box_zoom' }, ...boxClicks(), { expectFlag: 'box_open' }, { click: 'p8_axe' }, { back: true },
   { use: 'axe', on: 'p8_boards' }, { expectFlag: 'gate_open' },
   { go: 'p8_forest' }, { click: 'p8_shadow' }, { click: 'p8_grasshopper' }, { click: 'p8_egg' },
-  { click: 'p8_locusts_zoom' }, ...chorusClicks(), { expectFlag: 'mantis_awake' }, { back: true }, { click: 'p8_mantis' },
+  { click: 'p8_locusts_zoom' }, ...chorusClicks(), { back: true }, { click: 'p8_grasshopper' }, { repeat: 3, step: { click: 'p8_egg' } }, { expectFlag: 'mantis_awake' }, { click: 'p8_mantis' },
   { go: 'p8_house' }, { click: 'p8_eye_tree_1' }, { click: 'p8_lantern_zoom' }, { click: 'p8_moths' }, { back: true },
   { click: 'p8_house_entry' }, { click: 'p8_wall' }, { click: 'p8_shovel' }, { click: 'p8_seer_zoom' }, { click: 'p8_seer' }, { back: true }, { click: 'p8_room_exit' },
   { go: 'p8_grove' }, { click: 'p8_goat_zoom' }, { click: 'p8_goat' }, { use: 'glow_moth', on: 'p8_goat' }, { expectFlag: 'goat_taken' }, { click: 'p8_eyes' }, { back: true },
-  { go: 'p8_house' }, { click: 'p8_house_entry' }, { click: 'p8_seer_zoom' }, { use: 'goat_eyes', on: 'p8_seer' }, { expectFlag: 'sight_on' }, { back: true }, { click: 'p8_room_exit' },
+  { go: 'p8_house' }, { click: 'p8_house_entry' }, { click: 'p8_seer_zoom' }, { use: 'goat_eyes', on: 'p8_seer' }, { expectFlag: 'sight_on' }, { click: 'p8_eye' }, { click: 'p8_dot' }, { click: 'p8_mark' }, { back: true }, { click: 'p8_room_exit' },
   { click: 'p8_eye_tree_1' }, { expectFlag: 'firefly_revealed' }, { click: 'p8_lantern_zoom' }, { click: 'p8_firefly' }, { back: true },
   { go: 'p8_forest' }, { click: 'p8_owl_zoom' }, { click: 'p8_owl' }, { use: 'firefly', on: 'p8_owl' }, { expectFlag: 'owl_taken' }, { click: 'p8_key' }, { back: true },
   { go: 'p8_grove' }, { click: 'p8_eye_tree_2' }, { expectFlag: 'dig_revealed' }, { click: 'p8_dig_zoom' },
   { use: 'shovel', on: 'p8_dig_circle' }, { use: 'key', on: 'p8_chest' }, { click: 'p8_horn' }, { back: true },
   { go: 'p8_lake' }, { click: 'p8_boat_zoom' }, { click: 'p8_grandma' }, { use: 'fog_horn', on: 'p8_grandma' }, { expectFlag: 'horn_given' },
   { click: 'p8_boat_cube' }, { click: 'p8_memory_cube' }, { expectItem: 'black_cube' }, { back: true }, { back: true },
+  { go: 'p8_temple' }, { click: 'p8_spirit_0' },
+  ...['forest', 'grove', 'house'].flatMap((place, i) => [{ go: 'p8_' + place }, { click: 'p8_wing_' + i }, { click: 'p8_spirit_' + (i + 1) }]),
   { go: 'p8_temple' }, { click: 'p8_temple_entry' }, { click: 'p8_altar_entry' },
   { click: 'p8_holder' }, { use: 'black_cube', on: 'p8_holder' }, { click: 'p8_font' }, { click: 'p8_holder' },
   { click: 'p8_painting_entry' }, { click: 'p8_painting' }, { click: 'p8_painting' }, { click: 'p8_painting' },

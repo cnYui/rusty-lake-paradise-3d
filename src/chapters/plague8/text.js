@@ -63,7 +63,9 @@ export const T = {
 };
 
 export const ACHIEVEMENTS = {
-  p8_three_men: { zh: '三个男人', en: 'Three Men' },
-  p8_chorus: { zh: '蝗虫合唱', en: 'Locust Choir' },
-  p8_owls: { zh: '猫头鹰的秘密', en: 'Secret of the Owl' },
+  p8_gate: { zh: '劈开木板', en: 'Splinters' },
+  p8_hatch: { zh: '螳螂破壳', en: 'Out of the Egg' },
+  p8_wings: { zh: '雾中蝶迹', en: 'Wings in the Mist' },
+  p8_follow: { zh: '循影而行', en: 'A Familiar Silhouette' },
+  p8_sign: { zh: '第八个符号', en: 'Eighth Mark' },
 };

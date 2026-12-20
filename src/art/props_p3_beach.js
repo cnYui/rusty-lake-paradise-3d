@@ -884,8 +884,10 @@ function makeStump(opts = {}) {
 
 const FLOWER_IDS = { yellow: 'p3_flower_yellow', orange: 'p3_flower_orange', rose: 'p3_rose' };
 
+import { porcelain } from './craft_items.js';
 function makeSillPlate() {
   const root = group('p3_sill_plate');
+  root.add(porcelain());
   // 外壁自下而上、过圆沿、再沿内壁往下（法线朝外 / 朝上 / 朝里）
   const prof = [[0.0, 0.0], [0.04, 0.0], [0.052, 0.006], [0.074, 0.022], [0.088, 0.034], [0.093, 0.04], [0.09, 0.044], [0.083, 0.041], [0.07, 0.03], [0.045, 0.016], [0.0, 0.012]];
   mesh(root, lathe(prof, 48), tmat('#f0eee6', { outline: 0.01 }), 'plate_body');

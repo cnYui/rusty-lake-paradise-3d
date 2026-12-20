@@ -27,7 +27,9 @@ export const T = {
 
 // 成就（docs/plague2_design.md 第 5 节）：id → { zh, en }。粉笔图标在 src/core/ui.js 的 CHALK_ICONS 里按同一个 id 定义。
 export const ACHIEVEMENTS = {
-  the_first_frog: { zh: '第一只青蛙', en: 'The First Frog' },                       // 从蛙卵盆拿到青蛙（粉笔青蛙）
-  reflection_in_the_water: { zh: '水中倒影', en: 'Reflection in the Water' },       // 拿走青蛙后点盆里的水（粉笔鹿头）
-  a_rusty_key: { zh: '一把生锈的钥匙', en: 'A Rusty Key' },                         // 从 Gerard 的碗里拿到钥匙（粉笔钥匙）
+  the_first_frog: { zh: '第一只青蛙', en: 'The First Frog' },
+  reflection_in_the_water: { zh: '水中倒影', en: 'Reflection in the Water' },
+  p2_strings: { zh: '只爱琴弦', en: 'Strings Only' },
+  a_rusty_key: { zh: '一把生锈的钥匙', en: 'A Rusty Key' },
+  p2_sign: { zh: '第二个符号', en: 'Second Mark' },
 };

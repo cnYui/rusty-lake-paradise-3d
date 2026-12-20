@@ -53,7 +53,9 @@ export const T = {
 };
 
 export const ACHIEVEMENTS = {
-  p6_lanced: { zh: '挑破', en: 'Lanced' },
-  p6_four_humors: { zh: '四体液', en: 'Four Humours' },
+  p6_doctor: { zh: '门后医师', en: 'Behind the Hatch' },
+  p6_nose: { zh: '鼻尖一点红', en: 'A Drop of Red' },
+  p6_pulse: { zh: '微弱的脉搏', en: 'A Faint Pulse' },
   p6_clockwork: { zh: '发条心', en: 'Clockwork Heart' },
+  p6_sign: { zh: '第六个符号', en: 'Sixth Mark' },
 };

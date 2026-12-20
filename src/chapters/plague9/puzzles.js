@@ -30,7 +30,12 @@ function setupBonfire(ctx) {
     });
   }
   // 篝火：撒一种粉末，火苗变成粉末的颜色、烟里浮出一个星座的黑影，石头圈上那个符号亮起来；骨粉浮出母亲
-  const fireItems = {};
+  const fireItems = {
+    crow_egg: () => {
+      if (ctx.flag('fire_out')) return ctx.sfx('wrong');
+      ctx.take('crow_egg'); ctx.sfx('fire_crackle'); ctx.sfx('wing'); ctx.achieve('p9_crow');
+    },
+  };
   for (const powder of Object.keys(SHADOWS)) fireItems[powder] = () => throwPowder(ctx, powder);
   // 火烧尽以后灰里的黑方块在火堆点击盒里面：方块拿走之前，火堆 / 石头圈的点击盒让位给它
   const cubeWaiting = () => !!ctx.flag('fire_out') && !ctx.flag('cube_taken');
@@ -96,7 +101,7 @@ function setupGrove(ctx) {
       await W.birch.dropBark();
       ctx.setFlag('bark_taken'); refresh(ctx);
       await ctx.give('bark', { from: W.birch.userData.bird });
-      ctx.achieve('p9_woodpecker');
+
       await ctx.say(T.barkTaken);
     }),
   }));
@@ -112,7 +117,10 @@ function setupLake(ctx) {
     onWrongItem: () => { ctx.state.select(null); return ctx.say(T.owlHoot); },
   });
   define(ctx, 'p9_crate', ['p9_crate'], W.crate.getObjectByName('crate_hit'), {
-    cursor: 'zoom', when: () => !!ctx.flag('bones_taken'), onClick: () => ctx.say(T.crateOpen),
+    cursor: 'zoom', when: () => !!ctx.flag('bones_taken'), onClick: async () => {
+      if (ctx.flag('p9_egg_taken')) return ctx.say(T.crateOpen);
+      if (await ctx.give('crow_egg', { from: W.crate })) ctx.setFlag('p9_egg_taken');
+    },
   });
   pickup(ctx, 'p9_bones', ['p9_crate'], W.crate.userData.bones, 'bones', 'bones_taken', () => !!ctx.flag('beacon_lit'), () => ctx.say(T.crateBones));
   pickup(ctx, 'p9_shell', ['p9_lake', 'p9_crate'], W.shell, 'shell', 'shell_taken', () => true, () => ctx.say(T.shellTaken));
@@ -171,7 +179,7 @@ function eclipse(ctx) {
   return ctx.cutscene(async () => {
     ctx.sfx('holy');
     await W.orrery.eclipse();
-    ctx.setFlag('blood_moon'); ctx.achieve('p9_blood_moon');
+    ctx.setFlag('blood_moon');
     await ctx.say(T.eclipse);
     await ctx.go('p9_window');
     await ctx.animate(1800, (k) => { W.sky.setBlood(k); W.room.setBlood(k); }, ctx.Ease.inOutSine);
@@ -194,7 +202,7 @@ function setupTower(ctx) {
       if (dialSolved(next)) await ctx.cutscene(async () => {
         await ctx.wait(200); ctx.sfx('cabinet_open');
         await W.cabinet.openDrawer();
-        ctx.setFlag('drawer_open'); refresh(ctx); ctx.achieve('p9_zodiac');
+        ctx.setFlag('drawer_open'); refresh(ctx);
         await ctx.say(T.dialOpen);
       });
     },
@@ -256,7 +264,7 @@ function setupAttic(ctx) {
         if (!candleSolved(i)) return;
         ctx.sfx('holy');
         await W.attic.solve();
-        ctx.setFlag('shadows_done'); ctx.achieve('p9_shadow_play');
+        ctx.setFlag('shadows_done');
         ctx.sfx('door'); await W.attic.openDoor();
         refresh(ctx);
         await ctx.say(T.shadowsDone);
@@ -287,7 +295,7 @@ function setupAttic(ctx) {
       ctx.sfx('wing');
       await Promise.all([W.crate.owlFlyAway(), ctx.wait(500).then(() => { ctx.sfx('lid'); return W.crate.openLid(); })]);
       refresh(ctx);
-      await ctx.say(T.owlFlees);
+      ctx.achieve('p9_bones'); await ctx.say(T.owlFlees);
     }) },
   });
 }
@@ -363,10 +371,10 @@ export const walkthrough = [
   ...toFire, { use: 'powder_brown', on: 'p9_fire' }, { use: 'powder_white', on: 'p9_fire' }, { use: 'powder_blue', on: 'p9_fire' },
   { expectFlag: 'shadow_gemini' }, { back: true },
   // 塔里：星座盘 → 铜钥匙 → 挂锁 → 绞盘放梯子；月相仪 → 月食
-  { click: 'p9_tower_entry' }, { click: 'p9_dial_zoom' }, { click: 'p9_dial' }, ...dialSteps(), { expectFlag: 'drawer_open' }, { click: 'p9_copper_key' }, { back: true },
+  { click: 'p9_tower_entry' }, { click: 'p9_dial_zoom' }, { click: 'p9_dial' }, ...dialSteps(), { expectFlag: 'drawer_open' }, { click: 'p9_copper_key' }, ...[4,1,11,10,6].map(i => ({ click: 'p9_z_' + i })), { click: 'p9_mark' }, { back: true },
   { click: 'p9_chain_zoom' }, { click: 'p9_winch' }, { use: 'copper_key', on: 'p9_padlock' }, { click: 'p9_winch' }, { expectFlag: 'ladder_down' }, { back: true },
   { click: 'p9_window_zoom' }, { click: 'p9_window' }, { back: true },
-  { click: 'p9_orrery_zoom' }, { click: 'p9_orrery' }, ...moonSteps(), { expectFlag: 'blood_moon' }, { expectView: 'p9_window' }, { back: true },
+  { click: 'p9_orrery_zoom' }, { click: 'p9_orrery' }, ...moonSteps(), { expectFlag: 'blood_moon' }, { expectView: 'p9_window' }, { click: 'p9_red_moon' }, { back: true },
   { click: 'p9_tower_exit' },
   // 塔门边的冰 → 红月石 → 红色粉末 → 天蝎
   { click: 'p9_ice_zoom' }, { click: 'p9_ice' }, { use: 'pickaxe', on: 'p9_ice' }, { click: 'p9_moon_stone' }, { back: true },
@@ -376,10 +384,10 @@ export const walkthrough = [
   { click: 'p9_tower_entry' }, { click: 'p9_ladder_up' }, { click: 'p9_attic_door' }, { click: 'p9_shadows_zoom' }, { click: 'p9_ornaments' }, { click: 'p9_candle' },
   { click: `p9_spot_${CANDLE_ANSWER === 3 ? 4 : 3}` }, { click: `p9_spot_${CANDLE_ANSWER}` }, { expectFlag: 'shadows_done' }, { click: 'p9_candle' },
   { click: 'p9_beacon_zoom' }, { click: 'p9_beacon' }, { use: 'candle', on: 'p9_beacon' }, { expectFlag: 'beacon_lit' }, { expectView: 'p9_crate' },
-  { click: 'p9_bones' }, { back: true },
+  { click: 'p9_bones' }, { click: 'p9_crate' }, { back: true }, { go: 'p9_temple' }, { click: 'p9_flight' },
   // 骨粉 → 母亲 → 黑方块
   ...toGrinder, ...grind('bones'), ...leaveGrinder,
-  ...toFire, { use: 'powder_bone', on: 'p9_fire' }, { expectFlag: 'fire_out' }, { click: 'p9_fire_cube' }, { expectItem: 'black_cube' }, { back: true },
+  ...toFire, { use: 'crow_egg', on: 'p9_fire' }, { use: 'powder_bone', on: 'p9_fire' }, { expectFlag: 'fire_out' }, { click: 'p9_fire_cube' }, { expectItem: 'black_cube' }, { back: true },
   // 神殿
   { go: 'p9_temple' }, { click: 'p9_temple_entry' }, { click: 'p9_altar_entry' },
   { click: 'p9_holder' }, { use: 'black_cube', on: 'p9_holder' }, { click: 'p9_font' }, { click: 'p9_holder' },

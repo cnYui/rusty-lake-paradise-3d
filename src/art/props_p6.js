@@ -103,12 +103,10 @@ function cave() {
 function staff() {
   const r = group('p6_staff');
   cyl(r, 'staff_rod', 0.014, 1.5, '#4a4642', [0, 0.75, 0], 8);
-  cyl(r, 'staff_grip', 0.022, 0.16, '#6e5140', [0, 0.35, 0], 8, FINE);
   ring(r, 'staff_band', 0.02, 0.006, GOLD, [0, 1.38, 0]).rotation.x = PI / 2;
   ball(r, 'staff_palm', 0.04, '#d8d2c6', [0, 1.55, 0], [1, 1.2, 0.45]);
   for (let i = 0; i < 4; i++) cyl(r, 'staff_finger', 0.009, 0.07, '#d8d2c6', [-0.03 + i * 0.02, 1.62, 0], 6).rotation.z = (i - 1.5) * 0.12;
   cyl(r, 'staff_thumb', 0.009, 0.05, '#d8d2c6', [0.05, 1.56, 0], 6).rotation.z = -0.9;
-  for (const x of [-0.024, 0.024]) box(r, 'staff_knuckle', [0.008, 0.018, 0.01], '#9d968a', [x, 1.59, 0.022], toon('#9d968a', FINE));
   return r;
 }
 
@@ -144,23 +142,7 @@ function grandfatherClock() {
   box(r, 'clock_trunk', [0.42, 1.2, 0.32], body, [0, 0.88, 0]);
   box(r, 'clock_door', [0.26, 0.9, 0.02], '#f0e2d8', [0, 0.86, 0.17]);
   box(r, 'clock_hood', [0.56, 0.52, 0.38], body, [0, 1.74, 0]);
-  const crown = new THREE.Shape();
-  crown.moveTo(-0.31, 0); crown.lineTo(-0.31, 0.045); crown.lineTo(-0.235, 0.045);
-  crown.lineTo(-0.235, 0.11); crown.quadraticCurveTo(-0.235, 0.225, 0, 0.225);
-  crown.quadraticCurveTo(0.235, 0.225, 0.235, 0.11); crown.lineTo(0.235, 0.045);
-  crown.lineTo(0.31, 0.045); crown.lineTo(0.31, 0); crown.closePath();
-  add(r, new THREE.Mesh(new THREE.ExtrudeGeometry(crown, { depth: 0.38, bevelEnabled: false, curveSegments: 16 }), toon(body, FINE)), 'clock_crown', [0, 1.94, -0.19]);
-  const carving = (name, points, radius = 0.004, z = 0.197) => add(r, new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(([x, y]) => new THREE.Vector3(x, y, z))), 40, radius, 5, false), toon('#a88d7e', { outline: false })), name);
-  carving('clock_crown_inlay', [[-0.28, 1.965], [-0.21, 1.98], [-0.205, 2.065], [-0.13, 2.125], [0, 2.145], [0.13, 2.125], [0.205, 2.065], [0.21, 1.98], [0.28, 1.965]]);
-  for (const s of [-1, 1]) {
-    carving('clock_scroll', [[s * 0.12, 1.99], [s * 0.085, 2.01], [s * 0.08, 2.065], [s * 0.12, 2.08], [s * 0.145, 2.05], [s * 0.12, 2.035]], 0.003);
-    box(r, 'clock_flute', [0.012, 1.15, 0.012], '#b9a292', [s * 0.18, 0.88, 0.168], toon('#b9a292', { outline: false }));
-    for (const y of [1.54, 1.93]) ring(r, 'clock_rosette', 0.013, 0.003, '#a88d7e', [s * 0.235, y, 0.198], FINE);
-  }
-  carving('clock_door_inlay', [[0, 1.28], [-0.065, 1.21], [-0.075, 1.08], [-0.025, 0.94], [0.055, 0.81], [0.065, 0.63], [0, 0.46], [-0.065, 0.55], [-0.065, 0.73], [0.025, 0.9], [0.075, 1.08], [0.065, 1.21], [0, 1.28]], 0.004, 0.183);
-  ball(r, 'clock_door_knob', 0.012, '#a88d7e', [0.09, 0.91, 0.19], [1, 1, 0.7], FINE);
-  carving('clock_base_wave', [[-0.23, 0.21], [-0.16, 0.23], [-0.11, 0.17], [-0.055, 0.23], [0, 0.17], [0.055, 0.23], [0.11, 0.17], [0.16, 0.23], [0.23, 0.21]], 0.004, 0.203);
-  for (const x of [-0.18, 0.18]) cyl(r, 'clock_foot', 0.035, 0.08, '#a88d7e', [x, 0.03, 0], 10, FINE);
+  box(r, 'clock_crown', [0.62, 0.08, 0.42], '#d8c3b5', [0, 2.04, 0]);
   const face = new THREE.Group(); face.name = 'clock_face_door'; face.position.set(-0.19, 1.74, 0.195); r.add(face);
   const disc = add(face, new THREE.Mesh(new THREE.CircleGeometry(0.19, 40), unlit('#ffffff', { map: clockFaceTexture() })), 'clock_face', [0.19, 0, 0.004]);
   disc.userData.face = true;
@@ -170,11 +152,8 @@ function grandfatherClock() {
   handX.position.z = 0.012; hands.add(handX, handDots);
   ball(hands, 'clock_hub', 0.012, GOLD, [0, 0, 0.018], [1, 1, 0.5], FINE);
   // 钟面后面的小格子：放发条心
-  cyl(r, 'clock_cavity', 0.17, 0.04, '#3b2a20', [0, 1.74, 0.17], 32, FINE).rotation.x = PI / 2;
+  box(r, 'clock_cavity', [0.3, 0.3, 0.04], '#3b2a20', [0, 1.74, 0.17]);
   const heart = clockHeart(); heart.position.set(0, 1.68, 0.17); r.add(heart);
-  const pendulum = group('clock_pendulum'); pendulum.position.set(0, 0.58, 0.12); r.add(pendulum);
-  cyl(pendulum, 'pendulum_rod', 0.006, 0.52, '#a88b68', [0, 0.3, 0], 6, FINE);
-  ball(pendulum, 'pendulum_bob', 0.075, '#b08a4e', [0, 0.02, 0], [1, 0.45, 0.7], FINE);
   const st = { x: 12, dots: 3, open: 0 };
   const apply = () => {
     handX.rotation.z = -st.x * PI / 6; handDots.rotation.z = -st.dots * PI / 6;

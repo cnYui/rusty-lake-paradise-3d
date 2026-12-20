@@ -102,14 +102,14 @@ export async function setup(ctx) {
     onItem: Object.fromEntries(FLOWER_ITEMS.map((id) => [id, () => ctx.cutscene(async () => {
       if (ctx.flag('p3_sill_flower')) return;
       ctx.take(id); ctx.state.select(null);
-      ctx.setFlag('p3_sill_flower', id); ctx.sfx('pickup');
+      ctx.setFlag('p3_sill_flower', id); if (id === 'p3_flower_orange') ctx.achieve('harvey', { anchor: plate }); ctx.sfx('pickup');
       await plate.setFlowers(id);
     })])),
   });
   ctx.hotspots.define({
     id: 'p3_parrot', views: ['temple_int', 'p3_sill'], object: parrot.getObjectByName('parrot_hit'), cursor: 'talk',
     when: () => !!ctx.flag('p3_parrot') && !ctx.flag('p3_harvey_seen'),
-    onClick: async () => { ctx.setFlag('p3_harvey_seen'); parrot.tilt?.(); ctx.sfx('wing'); ctx.achieve('harvey', { anchor: parrot }); },
+    onClick: async () => { ctx.setFlag('p3_harvey_seen'); parrot.tilt?.(); ctx.sfx('wing'); },
   });
   // 进神殿时：盘里放着花就让鹦鹉飞来（第一次进来之后）
   W.templeEnter = () => {
@@ -175,9 +175,9 @@ export const walkthrough = [
 /** 成就“哈维”（可选）：窗台盘放一朵黄花 → 离开再进神殿，鹦鹉落下 → 点它 → 点盘子把花拿回来（后面神龛还要用）。 */
 export const harveyWalkthrough = [
   { go: 'temple_door' }, { click: 'temple_entry' }, { expectView: 'temple_int' }, { click: 'p3_sill_zoom' }, { expectView: 'p3_sill' },
-  { use: 'p3_flower_yellow', on: 'p3_sill_plate' }, { expectFlag: 'p3_sill_flower' }, { back: true }, { back: true },
+  { use: 'p3_flower_orange', on: 'p3_sill_plate' }, { expectFlag: 'p3_sill_flower' }, { back: true }, { back: true },
   { click: 'temple_entry' }, { expectFlag: 'p3_parrot' }, { click: 'p3_parrot' }, { expectFlag: 'p3_harvey_seen' },
-  { click: 'p3_sill_zoom' }, { click: 'p3_sill_plate' }, { expectItem: 'p3_flower_yellow' }, { back: true }, { back: true },
+  { click: 'p3_sill_zoom' }, { click: 'p3_sill_plate' }, { expectItem: 'p3_flower_orange' }, { back: true }, { back: true },
 ];
 /** 结尾：黑方块放进吊架，一路演出到 plague3_complete。 */
 export const endingWalkthrough = [

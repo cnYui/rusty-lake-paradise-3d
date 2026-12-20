@@ -44,7 +44,7 @@ function giveMask(ctx, who, item) {
 }
 /** 五个都戴上：木头猫头鹰睁眼、门前火炬点着、栅门打开，戴面具的家人走到猫头鹰脚下。 */
 async function awaken(ctx) {
-  ctx.setFlag('all_masked'); ctx.achieve('p10_its_time');
+  ctx.setFlag('all_masked');
   await ctx.say(T.allMasked);
   await ctx.go('p10_temple', { teleport: true });   // 最后一副面具可能在木屋里 / 特写里给：不回到记住的漫游位置，直接站到猫头鹰门前
   ctx.sfx('owl');
@@ -84,7 +84,7 @@ function setupTower(ctx) {
     onClick: () => {
       if (ctx.flag('bone_dropped')) return ctx.say(T.drumAfter);
       return ctx.cutscene(async () => {
-        await talk(ctx, 'nicholas', T.nicholas);
+        ctx.achieve('p10_drum'); await talk(ctx, 'nicholas', T.nicholas);
         await ctx.wait(300);
         for (const side of RHYTHM) { await beat(ctx, side, true); await ctx.wait(260); }
         ctx.setFlag('drum_step', 0);
@@ -150,7 +150,7 @@ function shoot(ctx) {
       W.flyArrow.position.lerpVectors(hit, tipEnd, k).addScaledVector(flyDir, -back);
       W.flyApple.position.lerpVectors(hit, endApple, k);
     }, ctx.Ease.linear);
-    ctx.setFlag('apple_shot'); ctx.achieve('p10_tell'); refresh(ctx);
+    ctx.setFlag('apple_shot'); refresh(ctx);
     await ctx.wait(400);
     bowPose(ger, 'rest');
     await ctx.say(T.shoot);
@@ -184,7 +184,9 @@ function setupClearing(ctx) {
 
   // Ida：刷子交给她，脸上出现五道白色竖条；点竖条换颜色，照木屋里的面具画画好
   const startPaint = () => ctx.cutscene(async () => {
-    ctx.take('brush'); ctx.setFlag('face', [...FACE_START]); refresh(ctx);
+    ctx.state.select(null);
+    if (ctx.flag('face_done') || ctx.flag('face')) return;
+    ctx.setFlag('face', [...FACE_START]); refresh(ctx);
     if (ctx.state.view !== 'p10_ida') await ctx.go('p10_ida');
     await ctx.say(T.idaFace);
   });
@@ -209,7 +211,7 @@ function setupClearing(ctx) {
       if (!faceDone(next)) return;
       await ctx.cutscene(async () => {
         await ctx.wait(300);
-        ctx.setFlag('face_done'); ctx.achieve('p10_true_colours'); refresh(ctx);
+        ctx.setFlag('face_done'); refresh(ctx);
         ctx.sfx('holy');
         await ctx.say(T.faceDone);
         // 她把掌心里的蜡烛递过来（手掌在脸部特写的画面外，直接给）
@@ -230,7 +232,7 @@ function setupHouse(ctx) {
   define(ctx, 'p10_mask_painting', ['p10_paintings'], W.maskPainting, { cursor: 'zoom', onClick: () => ctx.say(T.maskPainting) });
   define(ctx, 'p10_owl_painting', ['p10_paintings'], W.owlPainting, { cursor: 'zoom', onClick: () => ctx.say(T.owlPainting) });
   const maybeHatch = async () => {
-    if (!hatches(ctx.flag('egg_in_pan'), ctx.flag('stove_lit')) || ctx.flag('chick_hatched')) return;
+    if (!hatches(ctx.flag('egg_in_pan'), ctx.flag('stove_lit')) || !(ctx.flag('yolk_taps') >= 3) || ctx.flag('chick_hatched')) return;
     await ctx.wait(400);
     ctx.sfx('hatch');
     await W.stove.hatch();
@@ -246,12 +248,17 @@ function setupHouse(ctx) {
       await W.stove.light();
       ctx.setFlag('stove_lit'); refresh(ctx);
       await ctx.say(T.stoveLit);
+      if (ctx.flag('egg_in_pan') && !ctx.flag('yolk_taps')) ctx.hintOnce('yolk', '点一点蛋黄，里面有什么在动。');
       await maybeHatch();
     }) },
   });
   define(ctx, 'p10_pan', ['p10_stove'], W.stove.userData.pan, {
     cursor: 'use', when: () => !ctx.flag('chick_hatched'),
-    onClick: () => ctx.say(ctx.flag('egg_in_pan') ? T.stoveNeedFire : T.panEmpty),
+    onClick: () => {
+      if (!ctx.flag('egg_in_pan')) return ctx.say(T.panEmpty);
+      ctx.sfx('bubble'); ctx.setFlag('yolk_taps', (ctx.flag('yolk_taps') || 0) + 1);
+      if (ctx.flag('yolk_taps') >= 3) return ctx.cutscene(maybeHatch);
+    },
     onItem: { egg: () => ctx.cutscene(async () => {
       ctx.take('egg'); ctx.sfx('pot_drop');
       ctx.setFlag('egg_in_pan'); refresh(ctx);
@@ -259,7 +266,16 @@ function setupHouse(ctx) {
       await maybeHatch();
     }) },
   });
-  pickup(ctx, 'p10_chick', ['p10_stove'], W.stove.getObjectByName('pan_chick'), 'chick', 'chick_taken', () => !!ctx.flag('chick_hatched'));
+  define(ctx, 'p10_chick', ['p10_stove'], W.stove.getObjectByName('pan_chick'), {
+    cursor: 'grab', when: () => ctx.flag('chick_hatched') && !ctx.flag('chick_taken'),
+    onClick: async () => {
+      ctx.sfx('chick'); ctx.setFlag('chick_taps', (ctx.flag('chick_taps') || 0) + 1);
+      if (ctx.flag('chick_taps') < 3) return;
+      if (await ctx.give('chick', { from: W.stove })) {
+        ctx.setFlag('chick_taken'); ctx.achieve('p10_egg'); refresh(ctx);
+      }
+    },
+  });
   personSpots(ctx, 'margaret', ['p10_room', 'p10_stove'], { when: () => !isMasked(ctx, 'margaret'), onClick: () => talk(ctx, 'margaret', T.margaret) });
 }
 
@@ -309,7 +325,7 @@ function setupUnder(ctx) {
       await ctx.cutscene(async () => {
         await ctx.wait(250); ctx.sfx('stone_door');
         await W.crypt.openDoor();
-        ctx.setFlag('letter_door_open'); ctx.achieve('p10_owls'); refresh(ctx);
+        ctx.setFlag('letter_door_open'); refresh(ctx);
         await ctx.say(T.lettersOpen);
       });
     },
@@ -431,15 +447,15 @@ export const walkthrough = [
   { click: 'p10_bone_tip' }, { expectItem: 'bone_tip' }, { back: true },
   { combine: ['arrow_fletched', 'bone_tip'] }, { expectItem: 'bone_arrow' },
   // 射苹果（没顶苹果他不射）→ 虫子
-  { click: 'p10_tell_zoom' }, { use: 'bone_arrow', on: 'p10_gerard' }, { use: 'apple', on: 'p10_david' }, { use: 'bone_arrow', on: 'p10_gerard' },
+  { click: 'p10_tell_zoom' }, { repeat: 4, step: { click: 'p10_sleeve' } }, { click: 'p10_mark' }, { use: 'bone_arrow', on: 'p10_gerard' }, { use: 'apple', on: 'p10_david' }, { use: 'bone_arrow', on: 'p10_gerard' },
   { expectFlag: 'apple_shot' }, { click: 'p10_worm' }, { expectItem: 'worm' }, { back: true },
   // 空地：母鸡下蛋；给 Ida 画脸 → 蜡烛
   { go: 'p10_clearing' }, { click: 'p10_hen_zoom' }, { click: 'p10_hen' }, { use: 'worm', on: 'p10_hen' }, { click: 'p10_egg' }, { expectItem: 'egg' }, { back: true },
   { click: 'p10_ida_zoom' }, { click: 'p10_ida' }, { use: 'brush', on: 'p10_ida' }, ...clicks('p10_stripe_', faceClicks(FACE_START)), { expectFlag: 'face_done' },
   { expectItem: 'candle' }, { back: true },
   // 木屋：蛋放进平底锅、蜡烛点着炉子 → 小鸡
-  ...toRoom, { click: 'p10_stove_zoom' }, { use: 'egg', on: 'p10_pan' }, { use: 'candle', on: 'p10_stove_door' }, { expectFlag: 'chick_hatched' },
-  { click: 'p10_chick' }, { expectItem: 'chick' }, { back: true }, { click: 'p10_room_exit' },
+  ...toRoom, { click: 'p10_stove_zoom' }, { use: 'egg', on: 'p10_pan' }, { repeat: 3, step: { click: 'p10_pan' } }, { use: 'candle', on: 'p10_stove_door' }, { expectFlag: 'chick_hatched' },
+  { repeat: 3, step: { click: 'p10_chick' } }, { expectItem: 'chick' }, { back: true }, { click: 'p10_room_exit' },
   // 树林路口：小鸡喂仓鸮 → 食丸里的骨头摆成 OWLS
   { go: 'p10_forest' }, { click: 'p10_owl_zoom' }, { use: 'chick', on: 'p10_owl' }, { expectFlag: 'owl_fed' },
   { click: 'p10_pellet_zoom' }, { click: 'p10_pellet' }, ...clicks('p10_bones_', bonesClicks(BONES_START)), { expectFlag: 'owls_read' }, { back: true }, { back: true },
@@ -450,14 +466,17 @@ export const walkthrough = [
   { go: 'p10_masks_b' }, { click: 'p10_mask_deer' }, { back: true },
   { go: 'p10_masks_r' }, { click: 'p10_mask_pigeon' }, { click: 'p10_mask_boar' }, { back: true },
   { click: 'p10_eagle_zoom' }, { click: 'p10_eagle' }, { click: 'p10_hex_zoom' }, ...clicks('p10_hex_', hexClicks(HEX_START)), { expectFlag: 'hex_done' },
-  { expectView: 'p10_eagle' }, { click: 'p10_elizabeth' }, { click: 'p10_cube' }, { expectItem: 'black_cube' }, { back: true }, { click: 'p10_ladder' },
+  { expectView: 'p10_eagle' }, { click: 'p10_elizabeth' },
+  ...[0, 1, 2, 3].map(i => ({ use: 'brush', on: 'p10_cross_' + i })),
+  ...Array.from({ length: 10 }, (_, i) => ({ click: 'p10_seal_' + (i + 1) })),
+  { click: 'p10_prize' }, { click: 'p10_cube' }, { expectItem: 'black_cube' }, { back: true }, { click: 'p10_ladder' },
   // 是时候了：五个面具交给对的人（先给错一次）
   { use: 'mask_boar', on: 'p10_ida_zoom' }, { use: 'mask_pheasant', on: 'p10_ida_zoom' },
   { go: 'p10_tower' }, { use: 'mask_boar', on: 'p10_gerard' }, { use: 'mask_rabbit', on: 'p10_david' }, { use: 'mask_deer', on: 'p10_nicholas' },
   ...toRoom, { use: 'mask_pigeon', on: 'p10_margaret' }, { expectFlag: 'owl_gate_open' }, { expectView: 'p10_temple' },
   // 木头猫头鹰肚子里的神殿：吊架 / 倒影 / 降下 → 起火 → 红色幻象
   { click: 'p10_wood_owl' }, { click: 'p10_temple_entry' }, { click: 'p10_altar_entry' },
-  { click: 'p10_holder' }, { use: 'black_cube', on: 'p10_holder' }, { click: 'p10_font' }, { click: 'p10_holder' },
+  { click: 'p10_holder' }, { use: 'black_cube', on: 'p10_holder' }, { click: 'p10_font' }, { use: 'owl_mask', on: 'p10_silhouette' }, { click: 'p10_holder' },
   { expectFlag: 'plague10_complete' },
 ];
 

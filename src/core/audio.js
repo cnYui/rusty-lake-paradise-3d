@@ -1,17 +1,44 @@
 // Procedural WebAudio: ambiences (lake / forest / interior / temple / memory), sparse
 // piano + low strings music (intro / plague / ending) and short synthesized sound effects.
-// Everything is generated at runtime — no audio files.
+// 录音按需加载，未配置或解码失败时沿用实时合成。
 //
 // audio.init() must run inside a user gesture (main.js calls audio.unlock() on the first
 // pointer/key event). Before init every call is a silent no-op, but the wanted ambience/music
 // is remembered and starts as soon as the context exists.
-import { storage } from './state.js';
+import { voices, effects } from './recordings.js';
+import { findLine, speakLocal, silenceSpeech } from './dialogue.js';
+import { state, storage } from './state.js';
 
 let ac = null;
 let master = null, comp = null, busAmb = null, busMusic = null, busSfx = null, reverb = null, reverbIn = null;
 const noiseBuf = {};
 let volume = 0.8;
 let muted = false;
+let readAloud = storage.get('rlp3d.readAloud') === '1';
+let currentSpeech = null, speechToken = 0;
+const decoded = new Map();
+function sample(path, bus, valid, fallback, started) {
+  if (!decoded.has(path)) {
+    decoded.set(path, fetch(path).then(r => {
+      if (!r.ok) throw Error(String(r.status));
+      return r.arrayBuffer();
+    }).then(data => ac.decodeAudioData(data)).catch(() => null));
+  }
+  decoded.get(path).then(buffer => {
+    if (!valid()) return;
+    if (!buffer) return fallback();
+    const node = ac.createBufferSource(); node.buffer = buffer;
+    node.connect(bus); node.onended = () => node.disconnect();
+    node.start(); started?.(node);
+  });
+}
+function stopVoice() {
+  speechToken++;
+  silenceSpeech();
+  if (currentSpeech) { currentSpeech.stop(); currentSpeech = null; }
+}
+state.on('reset',stopVoice);
+state.on('load',stopVoice);
 let wantAmb = 'none', wantMusic = 'none';
 let amb = null;      // { name, out, stop(t), tick?(now) }
 let music = null;    // sequencer state
@@ -286,6 +313,11 @@ const SFX = {
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.38);
     tone(t + 0.36, { f0: 210, f1: 90, dur: 0.12, peak: 0.22 });
     hiss(t + 0.36, { type: 'highpass', f0: 2500, dur: 0.02, peak: 0.12 });
+  },
+  moo(t) {
+    for (const [n,peak] of [[1,.14],[2,.085],[3,.04],[5,.018]]) {
+      tone(t, { f0: 117*n, f1: 86*n, attack:.11, dur:.86, peak, rev:.13 });
+    }
   },
   goat(t) {
     const o = O('sawtooth', 450);
@@ -1078,8 +1110,32 @@ export const audio = {
     try { music = startMusic(name); } catch (err) { console.error('[audio] music failed', err); music = null; }
   },
 
-  sfx(name) {
+  get readAloud() { return readAloud; },
+  setReadAloud(enabled) {
+    readAloud = !!enabled;
+    storage.set('rlp3d.readAloud',readAloud ? '1' : '0');
+    if (enabled) window.speechSynthesis?.getVoices();
+    else silenceSpeech();
+  },
+  stopVoice,
+  voice(text) {
+    stopVoice();
+    if (!ac || muted || !volume || boundEngine?.timeScale > 2) return;
+    const line = findLine(state.chapter,text);
+    if (!line) return;
+    const token = speechToken, path = voices[line.id];
+    const fallback = () => { if (readAloud) speakLocal(line,volume); };
+    if (!path) return fallback();
+    sample(path,busSfx,()=>speechToken===token,fallback,node=>{ currentSpeech=node; });
+  },
+  sfx(name, synthOnly = false) {
     if (!ac) return;
+    const chapter = state.chapter;
+    const path = effects[chapter+':'+name] || effects[name];
+    if (!synthOnly && path) {
+      sample(path,busSfx,()=>state.chapter===chapter,()=>this.sfx(name,true));
+      return;
+    }
     const fn = SFX[name];
     if (!fn) {
       if (!warned.has(name)) { warned.add(name); console.warn(`[audio] unknown sfx "${name}"`); }
@@ -1091,12 +1147,14 @@ export const audio = {
 
   setVolume(v) {
     volume = Math.max(0, Math.min(1, Number(v) || 0));
+    if (!volume) stopVoice();
     if (master && !muted) master.gain.setTargetAtTime(volume, ac.currentTime, 0.05);
     saveSettings();
   },
 
   mute(on = true) {
     muted = !!on;
+    if (muted) stopVoice();
     if (master) master.gain.setTargetAtTime(muted ? 0 : volume, ac.currentTime, 0.05);
     saveSettings();
   },

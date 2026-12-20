@@ -17,6 +17,8 @@ import { ui } from './core/ui.js';
 import { audio } from './core/audio.js';
 import { touch } from './core/touch.js';
 import { installDebug } from './core/debug.js';
+import { registerDialogue } from './core/dialogue.js';
+import { addSecrets } from './chapters/secrets.js';
 import { CHAPTERS } from './chapters/index.js';
 import { P } from './art/layout.js';
 import { preloadModels, CHAPTER_MODELS } from './art/rlpm.js';
@@ -166,6 +168,9 @@ function ensureChapter(n) {
       state.chapter = chapter.id;
       await preloadModels(CHAPTER_MODELS[chapter.id] || []);   // 网格人物 / 动物模型（失败时自动回退程序化模型）
       await chapter.setup(ctx);
+      addSecrets(ctx, chapter.number);
+      const strings = CHAPTERS.find(c => c.id === chapter.id)?.strings;
+      if (strings) registerDialogue(chapter.id, strings);
     }
     return chapter;
   })();
