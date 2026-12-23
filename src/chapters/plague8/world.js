@@ -155,6 +155,7 @@ export async function setup(ctx) { W.ctx = ctx; W.zones = {};
     [...SPOT.goat, 0.6], [...SPOT.eyeTree2, 0.45], [...SPOT.eyeTree1, 0.45], [...SPOT.lantern, 0.15], );
   const hs = (id, views, object, rest = {}) => ctx.hotspots.define({ id, views, object, cursor: 'zoom', ...rest });
   const proxy = (size, pos, parent) => ctx.hotspots.makeProxy(...size, pos, parent);
+  proxy([0.34, 0.9, 0.28], [0, 0.42, 0], W.shovel);
   hs('p8_overview_island', ['p8_overview'], proxy([40, 9, 6], [0, 3.6, 43], ext), { goto: 'p8_gate' });
   hs('p8_box_zoom', ['p8_gate'], W.box, { goto: 'p8_box' });
   hs('p8_score_zoom', ['p8_gate'], W.score, { goto: 'p8_score' });

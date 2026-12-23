@@ -8,7 +8,14 @@ import { views as defaultViews } from './views.js';
 import { animate, Ease } from './tween.js';
 import { chapterStatus, requiredChapter, resumeChapter, liveSave } from './progress.js';
 import { isLeyuan as defaultIsLeyuan } from './leyuan.js';
-let items = defaultItems; let ctx = defaultCtx; let views = defaultViews; let isLeyuan = defaultIsLeyuan; let _cfg = {
+let items = null; let ctx = null; let views = null; let isLeyuan = null;
+function ensureDeps() {
+  if (!items) items = defaultItems;
+  if (!ctx) ctx = defaultCtx;
+  if (!views) views = defaultViews;
+  if (!isLeyuan) isLeyuan = defaultIsLeyuan;
+}
+let _cfg = {
   game: 'paradise', titleLines: ['RUSTY LAKE', 'PARADISE'], drawTitle: null,
   marks: null,
   awards: null, bonusOpen: null, morePanel: null, desktopSlotClick: true, }; let engine = null; const el = {};
@@ -205,7 +212,7 @@ async function pumpBand() { if (band.running) return; band.running = true; while
     if (it.kind === 'line') audio.stopVoice(); it.resolve(); }
   band.current = null; hideBand(); band.running = false; }
 const bubbles = new Set(); const _anchorV = new THREE.Vector3();
-function anchorScreen(anchor, offset) { if (!anchor) return null; let p;
+function anchorScreen(anchor, offset) { ensureDeps(); if (!anchor || !views) return null; let p;
   if (Array.isArray(anchor)) p = views.project([anchor[0] + offset[0], anchor[1] + offset[1], anchor[2] + offset[2]]);
   else if (anchor.isObject3D) { const v = anchor.getWorldPosition(_anchorV);
     v.x += offset[0]; v.y += offset[1]; v.z += offset[2]; p = views.project(v);
@@ -280,7 +287,7 @@ function slotKey(ev) { const code = ev.code || ''; let i = -1; const m = /^(?:Di
   else if (code === 'Equal' || code === 'NumpadAdd') i = 11;
   if (i < 0 && typeof ev.key === 'string' && ev.key.length === 1) i = SLOT_KEYS.indexOf(ev.key);
   return i >= 0 && i < MAX_SLOTS ? i : -1; }
-export const ui = { configure(opts = {}) { Object.assign(_cfg, opts); if (opts.items) items = opts.items;
+export const ui = { configure(opts = {}) { ensureDeps(); Object.assign(_cfg, opts); if (opts.items) items = opts.items;
     if (opts.ctx) ctx = opts.ctx; if (opts.views) views = opts.views; if (opts.isLeyuan) isLeyuan = opts.isLeyuan; },
   toastScreen: null, resetDouble() { lastKey = { i: -1, t: 0 }; },
   vp: null,
@@ -289,7 +296,7 @@ export const ui = { configure(opts = {}) { Object.assign(_cfg, opts); if (opts.i
   get docOpen() { return doc.open; }, get inspectOpen() { return insp.open; }, get imageOpen() { return lb.open; },
   get saying() { return band.running; }, get touchMode() { return !!el.stage && el.stage.classList.contains('touch'); },
   on(evt, fn) { if (!listeners.has(evt)) listeners.set(evt, new Set()); listeners.get(evt).add(fn);
-    return () => listeners.get(evt).delete(fn); }, emit, init(eng) { engine = eng;
+    return () => listeners.get(evt).delete(fn); }, emit, init(eng) { ensureDeps(); engine = eng;
     const stage = document.getElementById('stage') || document.body;
     const root = document.getElementById('ui') || h('div', '', stage); root.id = 'ui'; el.stage = stage; el.root = root;
     this.stage = stage; const vp = h('div', 'vp', root); el.vp = vp;
@@ -458,20 +465,29 @@ export const ui = { configure(opts = {}) { Object.assign(_cfg, opts); if (opts.i
     void s.offsetWidth; s.classList.add('shake');
     s.addEventListener('animationend', () => s.classList.remove('shake'), { once: true }); },
   markPending(index) { pending.add(index); if (index >= COLUMN_SLOTS) this.renderInventory(); },
-  flyToSlot(id, index, from = null) { const slot = el.slots[index];
+  flyToSlot(id, index, from = null) { ensureDeps(); const slot = el.slots && el.slots[index];
     if (!slot) { pending.delete(index); this.renderInventory(); return Promise.resolve(); }
-    const sr = el.stage.getBoundingClientRect(); const r = vpRect();
-    let start = { x: r.left + r.width / 2 - sr.left, y: r.top + r.height * 0.45 - sr.top };
-    const p = from ? anchorScreen(from, [0, 0, 0]) : null;
-    if (p) start = { x: r.left + p.x * r.width - sr.left, y: r.top + p.y * r.height - sr.top };
-    const tr = slot.getBoundingClientRect();
-    const end = { x: tr.left + tr.width / 2 - sr.left, y: tr.top + tr.height / 2 - sr.top };
-    const img = h('img', 'fly', el.fly); img.src = items.icon(id); const size = tr.width * 1.6;
-    img.style.width = img.style.height = `${size}px`; return animate(520, (k) => {
+    let start, end, img, size;
+    try {
+      const sr = el.stage.getBoundingClientRect(); const r = vpRect();
+      start = { x: r.left + r.width / 2 - sr.left, y: r.top + r.height * 0.45 - sr.top };
+      const p = from ? anchorScreen(from, [0, 0, 0]) : null;
+      if (p) start = { x: r.left + p.x * r.width - sr.left, y: r.top + p.y * r.height - sr.top };
+      const tr = slot.getBoundingClientRect();
+      end = { x: tr.left + tr.width / 2 - sr.left, y: tr.top + tr.height / 2 - sr.top };
+      img = h('img', 'fly', el.fly); img.src = items.icon(id); size = tr.width * 1.6;
+      img.style.width = img.style.height = `${size}px`;
+    } catch (err) {
+      if (img) img.remove();
+      pending.delete(index);
+      this.renderInventory();
+      throw err;
+    }
+    return animate(520, (k) => {
       const x = start.x + (end.x - start.x) * k; const y = start.y + (end.y - start.y) * k - Math.sin(k * PI) * size * 0.6;
       const s = 1.5 - 0.5 * k; img.style.transform = `translate(${x - size / 2}px, ${y - size / 2}px) scale(${s})`;
       img.style.opacity = String(Math.min(1, k * 4)); }, Ease.inOutSine).then(() => { img.remove(); pending.delete(index);
-      this.renderInventory(); }); }, doc({ pages = [], hint = '点击文字来翻译', envelope = true } = {}) {
+      this.renderInventory(); }, (err) => { img.remove(); pending.delete(index); this.renderInventory(); throw err; }); }, doc({ pages = [], hint = '点击文字来翻译', envelope = true } = {}) {
     if (doc.open) this.closeDoc(); return new Promise((resolve) => { doc.open = true; doc.resolve = resolve;
       doc.pages = pages.length ? pages : [{ lines: [''] }]; doc.page = 0; el.stage.classList.add('doc-on');
       el.doc.innerHTML = ''; el.doc.classList.toggle('no-envelope', !envelope); const wrap = h('div', 'doc-wrap', el.doc);

@@ -148,6 +148,8 @@ export async function setup(ctx) { W.ctx = ctx; W.zones = {};
   ctx.world.colliders.boxes.push([13.2, -0.4, 22.8, 1.0], [-1.2, -10.8, 0.0, -10.0]);
   const hs = (id, views, object, rest = {}) => ctx.hotspots.define({ id, views, object, cursor: 'zoom', ...rest });
   const proxy = (size, pos, parent) => ctx.hotspots.makeProxy(...size, pos, parent);
+  proxy([0.38, 0.42, 0.34], [0, 0.18, 0], W.templeHammer);
+  proxy([0.65, 0.22, 0.35], [0, 0.06, 0.02], W.branches);
   hs('p7_overview_island', ['p7_overview'], proxy([40, 9, 6], [0, 3.6, 43], ext), { goto: 'p7_gate' });
   hs('p7_caroline', ['p7_gate'], W.idaRig.parts.body, { goto: 'p7_skate' });
   hs('p7_squirrel_zoom', ['p7_forest'], W.squirrel.userData.trunk, { goto: 'p7_squirrel' });

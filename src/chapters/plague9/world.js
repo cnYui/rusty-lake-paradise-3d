@@ -172,6 +172,8 @@ export async function setup(ctx) { W.ctx = ctx; W.zones = {};
     [...SPOT.birch, 0.4], [...SPOT.crate, 0.55], );
   const hs = (id, views, object, rest = {}) => ctx.hotspots.define({ id, views, object, cursor: 'zoom', ...rest });
   const proxy = (size, pos, parent) => ctx.hotspots.makeProxy(...size, pos, parent);
+  proxy([0.38, 0.9, 0.28], [0, 0.44, 0], W.pickaxe);
+  proxy([0.18, 0.18, 0.16], [0, 0.06, 0], W.cabinet.userData.key);
   hs('p9_overview_island', ['p9_overview'], proxy([40, 9, 6], [0, 3.6, 43], ext), { goto: 'p9_gate' });
   hs('p9_fire_zoom', ['p9_bonfire', 'p9_tower_path'], W.fire, { goto: 'p9_fire' });
   hs('p9_stones_zoom', ['p9_fire'], proxy([2.2, 0.3, 0.55], [SPOT.fire[0], W.fire.position.y + 0.12, SPOT.fire[1] + 0.95], ext), { goto: 'p9_stones' });
