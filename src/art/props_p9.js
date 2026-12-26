@@ -166,7 +166,7 @@ function bonfire() { const r = group('p9_bonfire');
   const fig = add(r, new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), unlit('#ffffff', { map: figTex, transparent: true, depthWrite: false, opacity: 0 })), 'fire_figure', [0, 2.6, 0]);
   fig.visible = false; fig.renderOrder = 3; const wp = new THREE.Vector3();
   fig.onBeforeRender = (renderer, scene, camera) => { fig.getWorldPosition(wp); const yaw = Math.atan2(camera.position.x - wp.x, camera.position.z - wp.z); fig.rotation.set(0, yaw - (fig.parent?.rotation.y || 0), 0); fig.updateMatrixWorld(); };
-  const cube = box(r, 'fire_cube', [0.14, 0.14, 0.14], '#121212', [0, 0.12, 0], toon('#121212', FINE));
+  const cube = box(r, 'fire_cube', [0.18, 0.18, 0.18], '#121212', [0, 0.28, 0], toon('#121212', FINE));
   cube.rotation.set(0.2, 0.6, 0.1); hitBox(r, 'fire_hit', [1.4, 1.3, 1.4], [0, 0.6, 0]); r.userData.cube = cube;
   const apply = () => { const out = st.fire === 'out';
     flames.forEach((f) => { f.visible = !out; f.material.color.copy(st.tint); });

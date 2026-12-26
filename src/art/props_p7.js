@@ -102,7 +102,9 @@ export const POOL = { COLS: 5, ROWS: 3, CELL: 0.5 };
 function icePool() { const r = group('p7_icepool'); const { COLS, ROWS, CELL } = POOL;
   box(r, 'pool_bed', [COLS * CELL + 0.5, 0.06, ROWS * CELL + 0.5], '#e8eef0', [0, -0.03, 0], flat('#e6ecee'));
   for (let i = 0; i < 22; i++) { const a = i * 2 * PI / 22; ball(r, 'pool_rim', 0.1, '#bfc4c6', [Math.cos(a) * (COLS * CELL / 2 + 0.2), 0.02, Math.sin(a) * (ROWS * CELL / 2 + 0.2)], [1.2, 0.45, 1]); }
-  const reset = ball(r, 'pool_reset', 0.11, '#9a9a96', [-(COLS * CELL / 2) - 0.05, 0.05, -(ROWS * CELL / 2) - 0.05], [1.3, 0.6, 1]);
+  const reset = group('pool_reset'); reset.position.set(-(COLS * CELL / 2) - 0.38, 0, -(ROWS * CELL / 2) - 0.28); r.add(reset);
+  ball(reset, 'pool_reset_stone', 0.16, '#d4dde0', [0, 0.07, 0], [1.35, 0.65, 1.05]);
+  hitBox(reset, 'pool_reset_hit', [0.52, 0.42, 0.52], [0, 0.16, 0]);
   const cells = []; for (let y = 0; y < ROWS; y++) { const row = []; for (let x = 0; x < COLS; x++) {
       const g = group(`ice_cell_${x}_${y}`); g.position.set((x - (COLS - 1) / 2) * CELL, 0, (y - (ROWS - 1) / 2) * CELL); r.add(g);
       const block = group('ice_block'); g.add(block); hitBox(g, 'ice_hit', [CELL * 0.95, 0.4, CELL * 0.95], [0, 0.2, 0]);
