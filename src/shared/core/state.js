@@ -6,7 +6,7 @@ export function getStoragePrefix() { return (typeof window !== 'undefined' && wi
 const SAVE_VERSION = 2; const getStore = () => (typeof window !== 'undefined' && window.__RLP_STORE) || window.localStorage;
 function lsGet(key) { try { return getStore().getItem(key); } catch { return null; }
 }
-let storageBroken = false; let profileMem = null;
+let storageBroken = false; let profileMem = null; let profileDirty = false;
 function lsSet(key, val) {
   try { getStore().setItem(key, val); storageBroken = false; return true; } catch { storageBroken = true; return false; }
 }
@@ -57,6 +57,7 @@ export const state = { chapter: null, flags: {}, inventory: [], selected: null, 
       v: SAVE_VERSION, chapter: this.chapter, flags: this.flags, inventory: this.inventory,
       view: this.view, achievements: this.achievements, savedAt: Date.now(), }; let json;
     try { json = JSON.stringify(data); } catch (err) { console.error('[state] save failed', err); return false; }
+    if (profileDirty && profileMem) writeProfile(profileMem);
     lsSet((getStoragePrefix() + "last"), this.chapter); return lsSet((getStoragePrefix() + "save.") + this.chapter, json);
   }, peekSave(chapterId) { const raw = chapterId ? lsGet((getStoragePrefix() + "save.") + chapterId) : null;
     if (!raw) return null; try { const data = JSON.parse(raw);
@@ -76,17 +77,21 @@ export const state = { chapter: null, flags: {}, inventory: [], selected: null, 
         if (k && (k.startsWith((getStoragePrefix() + "save.")) || k === (getStoragePrefix() + "achievements") || k === (getStoragePrefix() + "profile") || k === (getStoragePrefix() + "last"))) keys.push(k);
       }
       keys.forEach(lsDel); } catch {  }
-    profileMem = null; this.reset(this.chapter); }, snapshot() {
+    profileMem = null; profileDirty = false; this.reset(this.chapter); }, snapshot() {
     return { chapter: this.chapter, flags: { ...this.flags }, inventory: [...this.inventory], selected: this.selected, view: this.view, achievements: [...this.achievements] };
   }, };
-function readProfile() { let p = null; const raw = lsGet((getStoragePrefix() + "profile"));
+function readProfile() {
+  if ((storageBroken || profileDirty) && profileMem) return profileMem;
+  let p = null; const raw = lsGet((getStoragePrefix() + "profile"));
   if (raw) { try { p = JSON.parse(raw); } catch { p = null; } }
-  if (!p || typeof p !== 'object') { p = (storageBroken && profileMem) || migrateLegacy();
-    if (Object.keys(p.ach).length || Object.keys(p.cleared).length) lsSet((getStoragePrefix() + "profile"), JSON.stringify(p));
+  if (!p || typeof p !== 'object') { p = migrateLegacy();
+    if (Object.keys(p.ach).length || Object.keys(p.cleared).length) {
+      profileDirty = !lsSet((getStoragePrefix() + "profile"), JSON.stringify(p));
+    }
   }
   if (!p.ach || typeof p.ach !== 'object') p.ach = {}; if (!p.cleared || typeof p.cleared !== 'object') p.cleared = {};
   profileMem = p; return p; }
-function writeProfile(p) { profileMem = p; return lsSet((getStoragePrefix() + "profile"), JSON.stringify(p)); }
+function writeProfile(p) { profileMem = p; const ok = lsSet((getStoragePrefix() + "profile"), JSON.stringify(p)); profileDirty = !ok; return ok; }
 function migrateLegacy() { const p = { v: 1, ach: {}, cleared: {} }; try {
     const old = JSON.parse(lsGet((getStoragePrefix() + "achievements")) || '[]');
     if (Array.isArray(old)) for (const id of old) if (typeof id === 'string') p.ach[id] = { t: 0, zh: id, en: '', ch: null };

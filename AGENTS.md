@@ -115,3 +115,17 @@
 ## 2026-11-17 完整 233 版本
 
 用户明确要求把最新完整版本上传并提审至 233。此前本文提到的 233 只开放前四灾限制已被本次指令取代。`build.py --ark` 提供完整十灾并保留源码顺序解锁；`pack_rlpm.py` 将现有 22 个模型及贴图随包发布，`rlpm.js` 兼容该注册表，不再因 IIFE 缺少 import.meta.url 而回退。`make_leyuan.py` 加入可选广告提示与异步 SDK。小红书包仍遵守其 10 MB 限制；233 包单独记录实际大小。发布记录和验收见 docs/ai/context/20261117-233完整十灾打包.md。
+
+<!-- BEGIN 233 (auto-managed) -->
+## 233 Agent Toolchain (project-scoped)
+
+This project has the 233 agent toolchain installed (H5 zip upload and game create).
+
+1. Read the full skill first: .233-agent/233-skill.md
+2. Run ./.233-agent/233 check at the start of each task
+3. After install, or if check prints grant=missing, run ./.233-agent/233 auth
+
+If files are missing, reinstall from the project root:
+
+curl -fsSL https://wstatic-01-ali.233leyuan.com/common/skills/creator/releases/0.2.38/install.sh | bash
+<!-- END 233 -->

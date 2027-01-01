@@ -20,9 +20,13 @@ upload/**/*.zip
 
 # 233 可重建发布目录和浏览器验收截图
 /dev/minitool/dist-*/
+/dev/minitool/_variants/
 /dev/minitool/_test_out/
 /dev/minitool/_test_out_*/
 .claude/settings.local.json
 /.233-agent/
 /publish.json
 /publish.env
+# 本地预览配置与 233 商店详情页截图（保留本地，不入库）
+.claude/launch.json
+/upload/ark/screenshots-ch123/

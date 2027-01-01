@@ -1,5 +1,5 @@
 """锈湖三部曲统一三端打包器（支持 Hotel 与 Paradise 的 小红书 xhs / 233乐园 ark / 爱奇艺 iqiyi 构建与合规闸门）。"""
-import argparse, glob, hashlib, os, pathlib, re, shutil, subprocess, sys, tempfile, zipfile
+import argparse, glob, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, zipfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -162,18 +162,39 @@ def build(game: str, channel: str, out_dir: str = None, zip_path: str = None, no
     sz = zpath.stat().st_size
     if channel == 'xhs': assert sz < 10_000_000 and len(files) <= 200, f'XHS zip 超限: {sz} bytes, {len(files)} files'
     if channel == 'iqiyi': assert sz <= 20 * 1024 * 1024, f'iQIYI zip 超限: {sz} bytes'
-    sha = hashlib.sha256(zpath.read_bytes()).hexdigest()[:16]
-    print(f'[{game}:{channel}] OK -> {zpath.name} ({len(files)} files, {sz/1024/1024:.2f} MB, sha256={sha}...)')
+    raw_zip = zpath.read_bytes()
+    sha = hashlib.sha256(raw_zip).hexdigest()
+    md5 = hashlib.md5(raw_zip).hexdigest()
+    try:
+        head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=gdir, text=True).strip()
+        dirty = bool(subprocess.check_output(['git', 'status', '--porcelain'], cwd=gdir, text=True).strip())
+    except Exception:
+        head, dirty = 'unknown', True
+    manifest = {
+        'game': game,
+        'channel': channel,
+        'head': head,
+        'dirty': dirty,
+        'filename': zpath.name,
+        'bytes': sz,
+        'sha256': sha,
+        'md5': md5,
+        'entries': len(files),
+        'files': {arc: hashlib.sha256(full.read_bytes()).hexdigest() for arc, full in files},
+    }
+    pathlib.Path(str(zpath) + '.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    print(f'[{game}:{channel}] OK -> {zpath.name} ({len(files)} files, {sz/1024/1024:.2f} MB, sha256={sha[:16]}...)')
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--game', required=True, choices=['hotel', 'paradise'])
-    ap.add_argument('--channel', default='xhs', choices=['xhs', '233', 'iqiyi'])
+    ap.add_argument('--channel', default='xhs', choices=['xhs', '233', 'iqiyi', 'all'])
     ap.add_argument('--ark', action='store_true')
     ap.add_argument('--release', action='store_true')
     ap.add_argument('--no-minify', action='store_true')
     ap.add_argument('--out')
     ap.add_argument('--zip')
     args = ap.parse_args()
-    ch = '233' if args.ark else args.channel
-    build(args.game, ch, args.out, args.zip, args.no_minify)
+    channels = ['xhs', '233', 'iqiyi'] if args.channel == 'all' else ['233' if args.ark else args.channel]
+    for ch in channels:
+        build(args.game, ch, None if args.channel == 'all' else args.out, None if args.channel == 'all' else args.zip, args.no_minify)

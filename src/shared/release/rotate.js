@@ -100,11 +100,10 @@
   var S = window.__RLP_ROT = { rot: false, fw: window.innerWidth, fh: window.innerHeight };
   function layout() { var fw = window.innerWidth || document.documentElement.clientWidth || 0;
     var fh = window.innerHeight || document.documentElement.clientHeight || 0; if (!fw || !fh) return; S.fw = fw; S.fh = fh;
-    S.rot = canRot && fh > fw; var padW = 0, padH = 0; if (noRot) { try { var cs = window.getComputedStyle(box);
-        padW = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-        padH = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0); } catch (e) {  }
-    }
-    var vw = S.rot ? fh : fw - padW, vh = S.rot ? fw : fh - padH; box.style.width = (vw + padW) + 'px';
+    S.rot = canRot && fh > fw; var padW = 0, padH = 0; try { var cs = window.getComputedStyle(box);
+      padW = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+      padH = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0); } catch (e) {  }
+    var vw = (S.rot ? fh : fw) - padW, vh = (S.rot ? fw : fh) - padH; box.style.width = (vw + padW) + 'px';
     box.style.height = (vh + padH) + 'px'; box.style.setProperty('--rw', vw + 'px');
     box.style.setProperty('--rh', vh + 'px'); var sw = Math.min(vw, vh * 1.77778), sh = Math.min(vw * 0.5625, vh);
     box.style.setProperty('--sw', sw + 'px'); box.style.setProperty('--sh', sh + 'px');
@@ -125,7 +124,8 @@
   if (!noRot) { mapEventProto(window.MouseEvent && MouseEvent.prototype); mapEventProto(window.Touch && Touch.prototype); }
   if (!noRot) { var gbcr = Element.prototype.getBoundingClientRect; Element.prototype.getBoundingClientRect = function () {
       var r = gbcr.call(this); if (!S.rot || !box.contains(this)) return r;
-      return new DOMRect(r.top, S.fw - r.right, r.height, r.width); }; }
+      var x = r.top, y = S.fw - r.right, w = r.height, h = r.width;
+      return typeof DOMRect === 'function' ? new DOMRect(x, y, w, h) : { x: x, y: y, left: x, top: y, right: x + w, bottom: y + h, width: w, height: h }; }; }
   var diag = null, diagOn = false, diagTimer = 0, taps = [], lastDown = '还没点过', fps = 0, fpsN = 0, fpsT = 0;
   function gpuInfo() { try { var e = window.RLP && window.RLP.ctx && window.RLP.ctx.engine;
       var gl = e && e.renderer && e.renderer.getContext(); if (!gl) return '还没有';
